@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../../../domain/entities/rail_fence_matrix.dart';
+import '../theme/crypto_vault_theme.dart';
 
 /// Displays an explicit LTR, horizontally scrollable Visual Zig-Zag Rail Matrix
-/// for verifying Rail Fence transposition against a manual paper solution.
+/// in dark cyber-minimalist style with glowing rail badges and high-contrast grid cells.
 class RailFenceMatrixWidget extends StatelessWidget {
-  static const double _labelColumnWidth = 52;
-  static const double _cellWidth = 46;
+  static const double _labelColumnWidth = 54;
+  static const double _cellWidth = 48;
   static const double _headerHeight = 28;
-  static const double _rowHeight = 48;
+  static const double _rowHeight = 50;
 
   final RailFenceMatrix matrix;
 
@@ -25,36 +26,19 @@ class RailFenceMatrixWidget extends StatelessWidget {
     return grapheme;
   }
 
-  ({Color bg, Color fg, Color border}) _railColors(
-    ThemeData theme,
-    int railIndex,
-  ) {
-    final ColorScheme scheme = theme.colorScheme;
+  Color _railAccent(int railIndex) {
     switch (railIndex % 3) {
       case 0:
-        return (
-          bg: scheme.primaryContainer.withValues(alpha: 0.78),
-          fg: scheme.onPrimaryContainer,
-          border: scheme.primary.withValues(alpha: 0.45),
-        );
+        return CryptoVaultColors.accentEmerald;
       case 1:
-        return (
-          bg: scheme.secondaryContainer.withValues(alpha: 0.82),
-          fg: scheme.onSecondaryContainer,
-          border: scheme.secondary.withValues(alpha: 0.45),
-        );
+        return CryptoVaultColors.accentCyan;
       default:
-        return (
-          bg: scheme.tertiaryContainer.withValues(alpha: 0.82),
-          fg: scheme.onTertiaryContainer,
-          border: scheme.tertiary.withValues(alpha: 0.45),
-        );
+        return CryptoVaultColors.accentAmber;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final double gridHeight = _headerHeight + (matrix.railCount * _rowHeight);
 
     return Directionality(
@@ -62,9 +46,9 @@ class RailFenceMatrixWidget extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLowest,
+          color: CryptoVaultColors.surfaceTerminal,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
+          border: Border.all(color: CryptoVaultColors.borderSubtle),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,18 +62,20 @@ class RailFenceMatrixWidget extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.show_chart_rounded,
                       size: 18,
-                      color: theme.colorScheme.primary,
+                      color: CryptoVaultColors.accentCyan,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       matrix.isEncrypt
                           ? 'Visual Zig-Zag Matrix (Encryption)'
                           : 'Visual Zig-Zag Matrix (Reconstructed)',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: CryptoVaultTheme.mono(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: CryptoVaultColors.textPrimary,
                       ),
                     ),
                   ],
@@ -100,15 +86,22 @@ class RailFenceMatrixWidget extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(8),
+                    color: CryptoVaultColors.accentEmerald.withValues(
+                      alpha: 0.14,
+                    ),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: CryptoVaultColors.accentEmerald.withValues(
+                        alpha: 0.55,
+                      ),
+                    ),
                   ),
                   child: Text(
                     '${matrix.railCount} rails × ${matrix.columnCount} cols',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
+                    style: CryptoVaultTheme.mono(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: CryptoVaultColors.accentEmerald,
                     ),
                   ),
                 ),
@@ -117,15 +110,18 @@ class RailFenceMatrixWidget extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Row-by-row cipher read order shown as #n  •  ␣ = space  •  ↵ = newline  •  ⇥ = tab',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: CryptoVaultTheme.mono(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w400,
+                color: CryptoVaultColors.textSecondary,
               ),
             ),
             const SizedBox(height: 10),
             Container(
               decoration: BoxDecoration(
+                color: CryptoVaultColors.bgObsidian,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: theme.colorScheme.outlineVariant),
+                border: Border.all(color: CryptoVaultColors.borderSubtle),
               ),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
@@ -133,13 +129,13 @@ class RailFenceMatrixWidget extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildPinnedRailLabels(theme),
+                    _buildPinnedRailLabels(),
                     Expanded(
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         itemCount: matrix.columnCount,
                         itemBuilder: (BuildContext context, int col) {
-                          return _buildColumn(theme, col);
+                          return _buildColumn(col);
                         },
                       ),
                     ),
@@ -149,7 +145,7 @@ class RailFenceMatrixWidget extends StatelessWidget {
             ),
             if (matrix.anchoredWhitespaceIndices.isNotEmpty) ...[
               const SizedBox(height: 8),
-              _buildAnchoredFooter(theme),
+              _buildAnchoredFooter(),
             ],
           ],
         ),
@@ -157,13 +153,13 @@ class RailFenceMatrixWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildPinnedRailLabels(ThemeData theme) {
+  Widget _buildPinnedRailLabels() {
     return Container(
       width: _labelColumnWidth,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      decoration: const BoxDecoration(
+        color: CryptoVaultColors.surfaceCharcoal,
         border: Border(
-          right: BorderSide(color: theme.colorScheme.outlineVariant),
+          right: BorderSide(color: CryptoVaultColors.borderSubtle),
         ),
       ),
       child: Column(
@@ -171,16 +167,18 @@ class RailFenceMatrixWidget extends StatelessWidget {
           Container(
             height: _headerHeight,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
+              color: CryptoVaultColors.surfaceElevated,
               border: Border(
-                bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+                bottom: BorderSide(color: CryptoVaultColors.borderSubtle),
               ),
             ),
             child: Text(
               'Rail',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.onSurfaceVariant,
+              style: CryptoVaultTheme.mono(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: CryptoVaultColors.textSecondary,
               ),
             ),
           ),
@@ -190,34 +188,40 @@ class RailFenceMatrixWidget extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 border: r < matrix.railCount - 1
-                    ? Border(
+                    ? const Border(
                         bottom: BorderSide(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.5,
-                          ),
+                          color: CryptoVaultColors.borderSubtle,
                         ),
                       )
                     : null,
               ),
               child: Builder(
                 builder: (BuildContext context) {
-                  final colors = _railColors(theme, r);
+                  final Color accent = _railAccent(r);
                   return Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.bg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: colors.border),
+                      color: accent.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.75),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.28),
+                          blurRadius: 8,
+                        ),
+                      ],
                     ),
                     child: Text(
                       'R$r',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.fg,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'monospace',
+                      style: CryptoVaultTheme.mono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
                       ),
                     ),
                   );
@@ -229,7 +233,7 @@ class RailFenceMatrixWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildColumn(ThemeData theme, int col) {
+  Widget _buildColumn(int col) {
     final RailFenceCell cell = matrix.cells[col];
 
     return Container(
@@ -238,9 +242,7 @@ class RailFenceMatrixWidget extends StatelessWidget {
         border: col < matrix.columnCount - 1
             ? Border(
                 right: BorderSide(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.35,
-                  ),
+                  color: CryptoVaultColors.borderSubtle.withValues(alpha: 0.65),
                 ),
               )
             : null,
@@ -250,20 +252,18 @@ class RailFenceMatrixWidget extends StatelessWidget {
           Container(
             height: _headerHeight,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(
-                alpha: 0.45,
-              ),
+            decoration: const BoxDecoration(
+              color: CryptoVaultColors.surfaceElevated,
               border: Border(
-                bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+                bottom: BorderSide(color: CryptoVaultColors.borderSubtle),
               ),
             ),
             child: Text(
               '$col',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.onSurfaceVariant,
+              style: CryptoVaultTheme.mono(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: CryptoVaultColors.textSecondary,
               ),
             ),
           ),
@@ -276,20 +276,19 @@ class RailFenceMatrixWidget extends StatelessWidget {
                 border: r < matrix.railCount - 1
                     ? Border(
                         bottom: BorderSide(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.35,
-                          ),
+                          color: CryptoVaultColors.borderSubtle
+                              .withValues(alpha: 0.65),
                         ),
                       )
                     : null,
               ),
               child: cell.rail == r
-                  ? _buildOccupiedCell(theme, cell)
+                  ? _buildOccupiedCell(cell)
                   : Text(
                       '·',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.outlineVariant,
-                        fontFamily: 'monospace',
+                      style: CryptoVaultTheme.mono(
+                        fontSize: 14,
+                        color: CryptoVaultColors.borderBright,
                       ),
                     ),
             ),
@@ -298,8 +297,8 @@ class RailFenceMatrixWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildOccupiedCell(ThemeData theme, RailFenceCell cell) {
-    final colors = _railColors(theme, cell.rail);
+  Widget _buildOccupiedCell(RailFenceCell cell) {
+    final Color accent = _railAccent(cell.rail);
     final String visible = formatVisibleGrapheme(cell.grapheme);
 
     return Tooltip(
@@ -309,9 +308,9 @@ class RailFenceMatrixWidget extends StatelessWidget {
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          color: colors.bg,
+          color: accent.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: colors.border),
+          border: Border.all(color: accent.withValues(alpha: 0.65)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -322,10 +321,10 @@ class RailFenceMatrixWidget extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.clip,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.fg,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'monospace',
+              style: CryptoVaultTheme.mono(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: CryptoVaultColors.textPrimary,
                 height: 1.1,
               ),
             ),
@@ -333,11 +332,11 @@ class RailFenceMatrixWidget extends StatelessWidget {
               '#${cell.cipherOrder}',
               maxLines: 1,
               softWrap: false,
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: CryptoVaultTheme.mono(
                 fontSize: 9,
-                color: colors.fg.withValues(alpha: 0.78),
-                fontFamily: 'monospace',
-                height: 1.1,
+                fontWeight: FontWeight.w700,
+                color: accent,
+                height: 1.15,
               ),
             ),
           ],
@@ -346,7 +345,7 @@ class RailFenceMatrixWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildAnchoredFooter(ThemeData theme) {
+  Widget _buildAnchoredFooter() {
     const int maxShown = 12;
     final List<int> indices = matrix.anchoredWhitespaceIndices;
     final Iterable<int> shown = indices.take(maxShown);
@@ -356,18 +355,19 @@ class RailFenceMatrixWidget extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
+        const Icon(
           Icons.push_pin_outlined,
-          size: 15,
-          color: theme.colorScheme.onSurfaceVariant,
+          size: 14,
+          color: CryptoVaultColors.accentCyan,
         ),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             'Anchored whitespace at input indices: ${shown.join(', ')}$suffix',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontFamily: 'monospace',
+            style: CryptoVaultTheme.mono(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              color: CryptoVaultColors.textSecondary,
             ),
           ),
         ),

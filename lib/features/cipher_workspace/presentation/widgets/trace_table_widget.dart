@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../domain/entities/char_trace_step.dart';
 import '../cubit/cipher_workspace_state.dart';
+import '../theme/crypto_vault_theme.dart';
 
-/// Mathematical Paper-Trace Inspector rendering every character's transformation:
+/// Dark monospace Paper-Trace Inspector rendering every character's transformation:
 /// `Char | Domain (N) | Index P | Formula | New Index C | Result`
 class TraceTableWidget extends StatelessWidget {
   final List<CharTraceStep> traceSteps;
@@ -27,30 +28,31 @@ class TraceTableWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
     if (traceSteps.isEmpty) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLowest,
+          color: CryptoVaultColors.surfaceTerminal,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
+          border: Border.all(color: CryptoVaultColors.borderSubtle),
         ),
         child: Column(
           children: [
-            Icon(
+            const Icon(
               Icons.functions_rounded,
-              size: 36,
-              color: theme.colorScheme.outline,
+              size: 34,
+              color: CryptoVaultColors.accentCyan,
             ),
             const SizedBox(height: 8),
             Text(
               'Enter text above to inspect the step-by-step mathematical paper trace.',
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: CryptoVaultTheme.mono(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: CryptoVaultColors.textSecondary,
+                height: 1.4,
               ),
             ),
           ],
@@ -65,15 +67,18 @@ class TraceTableWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.tertiaryContainer,
+              color: CryptoVaultColors.accentAmber.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: CryptoVaultColors.accentAmber.withValues(alpha: 0.55),
+              ),
             ),
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.science_outlined,
                   size: 18,
-                  color: theme.colorScheme.onTertiaryContainer,
+                  color: CryptoVaultColors.accentAmber,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -81,9 +86,10 @@ class TraceTableWidget extends StatelessWidget {
                     cipherType == CipherType.railFence
                         ? 'Tracing Candidate Rails K = $effectiveKey (Zig-Zag Reconstruction)'
                         : 'Tracing Candidate Key K = $effectiveKey (Decryption Formula)',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onTertiaryContainer,
-                      fontWeight: FontWeight.bold,
+                    style: CryptoVaultTheme.mono(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: CryptoVaultColors.accentAmber,
                     ),
                   ),
                 ),
@@ -94,21 +100,27 @@ class TraceTableWidget extends StatelessWidget {
         ],
         Container(
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLowest,
+            color: CryptoVaultColors.surfaceTerminal,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
+            border: Border.all(color: CryptoVaultColors.borderSubtle),
           ),
           clipBehavior: Clip.antiAlias,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
-              headingRowColor: WidgetStatePropertyAll<Color>(
-                theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+              headingRowColor: const WidgetStatePropertyAll<Color>(
+                CryptoVaultColors.surfaceElevated,
               ),
+              dataRowColor: const WidgetStatePropertyAll<Color>(
+                CryptoVaultColors.surfaceTerminal,
+              ),
+              dividerThickness: 1,
               columnSpacing: 20,
               horizontalMargin: 14,
-              headingTextStyle: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+              headingTextStyle: CryptoVaultTheme.mono(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: CryptoVaultColors.textSecondary,
               ),
               columns: cipherType == CipherType.railFence
                   ? const <DataColumn>[
@@ -130,25 +142,20 @@ class TraceTableWidget extends StatelessWidget {
                       DataColumn(label: Text('Result')),
                     ],
               rows: traceSteps.map((step) {
-                final TextStyle monoStyle =
-                    (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-                  fontFamily: 'monospace',
-                );
-
                 return DataRow(
                   color: step.isBypassed
                       ? WidgetStatePropertyAll<Color>(
-                          theme.colorScheme.surfaceContainerHighest.withValues(
-                            alpha: 0.25,
-                          ),
+                          CryptoVaultColors.surfaceCharcoal
+                              .withValues(alpha: 0.55),
                         )
                       : null,
                   cells: <DataCell>[
                     DataCell(
                       Text(
                         '${step.stepIndex}',
-                        style: monoStyle.copyWith(
-                          color: theme.colorScheme.outline,
+                        style: CryptoVaultTheme.mono(
+                          fontSize: 12,
+                          color: CryptoVaultColors.textMuted,
                         ),
                       ),
                     ),
@@ -159,49 +166,65 @@ class TraceTableWidget extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHigh,
+                          color: CryptoVaultColors.surfaceElevated,
                           borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: CryptoVaultColors.borderSubtle,
+                          ),
                         ),
                         child: Text(
                           _formatVisibleChar(step.inputChar),
-                          style: monoStyle.copyWith(fontWeight: FontWeight.bold),
+                          style: CryptoVaultTheme.mono(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: CryptoVaultColors.textPrimary,
+                          ),
                         ),
                       ),
                     ),
                     DataCell(
                       Text(
                         step.domainLabel,
-                        style: monoStyle.copyWith(
-                          color: step.isBypassed
-                              ? theme.colorScheme.outline
-                              : theme.colorScheme.primary,
+                        style: CryptoVaultTheme.mono(
+                          fontSize: 12,
                           fontWeight: step.isBypassed
-                              ? FontWeight.normal
+                              ? FontWeight.w400
                               : FontWeight.w600,
+                          color: step.isBypassed
+                              ? CryptoVaultColors.textMuted
+                              : CryptoVaultColors.accentCyan,
                         ),
                       ),
                     ),
                     DataCell(
                       Text(
                         step.originalIndex?.toString() ?? '—',
-                        style: monoStyle,
+                        style: CryptoVaultTheme.mono(
+                          fontSize: 12.5,
+                          color: CryptoVaultColors.textPrimary,
+                        ),
                       ),
                     ),
                     DataCell(
                       Text(
                         step.formula,
-                        style: monoStyle.copyWith(
+                        style: CryptoVaultTheme.mono(
+                          fontSize: 12,
                           color: step.isBypassed
-                              ? theme.colorScheme.outline
-                              : theme.colorScheme.onSurface,
+                              ? CryptoVaultColors.textMuted
+                              : CryptoVaultColors.textPrimary,
                         ),
                       ),
                     ),
                     DataCell(
                       Text(
                         step.newIndex?.toString() ?? '—',
-                        style: monoStyle.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: CryptoVaultTheme.mono(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: step.isBypassed
+                              ? CryptoVaultColors.textMuted
+                              : CryptoVaultColors.accentAmber,
                         ),
                       ),
                     ),
@@ -213,17 +236,25 @@ class TraceTableWidget extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: step.isBypassed
-                              ? theme.colorScheme.surfaceContainerHigh
-                              : theme.colorScheme.primaryContainer,
+                              ? CryptoVaultColors.surfaceElevated
+                              : CryptoVaultColors.accentEmerald
+                                  .withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: step.isBypassed
+                                ? CryptoVaultColors.borderSubtle
+                                : CryptoVaultColors.accentEmerald
+                                    .withValues(alpha: 0.65),
+                          ),
                         ),
                         child: Text(
                           _formatVisibleChar(step.outputChar),
-                          style: monoStyle.copyWith(
-                            fontWeight: FontWeight.bold,
+                          style: CryptoVaultTheme.mono(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                             color: step.isBypassed
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.onPrimaryContainer,
+                                ? CryptoVaultColors.textSecondary
+                                : CryptoVaultColors.accentEmerald,
                           ),
                         ),
                       ),

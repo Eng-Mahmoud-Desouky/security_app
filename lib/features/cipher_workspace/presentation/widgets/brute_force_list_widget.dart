@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import '../../../../domain/ciphers/rail_fence_cipher_engine.dart';
 import '../../../../domain/entities/brute_force_candidate.dart';
 import '../cubit/cipher_workspace_state.dart';
+import '../theme/crypto_vault_theme.dart';
 
-/// Displays the Smart Brute-Force candidate list for Caesar or Rail Fence.
-/// Uses `shrinkWrap: true` and `NeverScrollableScrollPhysics()` so it embeds safely
-/// inside the parent `SingleChildScrollView` without unbounded height exceptions.
-class BruteForceListWidget extends StatelessWidget {
+/// Displays compact expandable/selectable Smart Brute-Force candidate cards
+/// with emerald key tags for Caesar or Rail Fence.
+class BruteForceListWidget extends StatefulWidget {
   final List<BruteForceCandidate> candidates;
   final int maxModulus;
   final int? inspectedCrackKey;
@@ -25,9 +25,19 @@ class BruteForceListWidget extends StatelessWidget {
     this.transposableLength = 0,
   });
 
-  bool get _isRailFence => cipherType == CipherType.railFence;
+  @override
+  State<BruteForceListWidget> createState() => _BruteForceListWidgetState();
+}
 
-  Future<void> _copyCandidate(BuildContext context, BruteForceCandidate c) async {
+class _BruteForceListWidgetState extends State<BruteForceListWidget> {
+  final Set<int> _expandedKeys = <int>{};
+
+  bool get _isRailFence => widget.cipherType == CipherType.railFence;
+
+  Future<void> _copyCandidate(
+    BuildContext context,
+    BruteForceCandidate c,
+  ) async {
     await Clipboard.setData(ClipboardData(text: c.decryptedText));
     if (!context.mounted) return;
     final String keyLabel = _isRailFence ? 'Rails K = ${c.key}' : 'K = ${c.key}';
@@ -39,45 +49,54 @@ class BruteForceListWidget extends StatelessWidget {
     );
   }
 
+  void _toggleExpanded(int key) {
+    setState(() {
+      if (!_expandedKeys.add(key)) {
+        _expandedKeys.remove(key);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    if (candidates.isEmpty) {
+    if (widget.candidates.isEmpty) {
       final String emptyMessage;
       if (_isRailFence) {
-        emptyMessage = transposableLength == 0
+        emptyMessage = widget.transposableLength == 0
             ? 'Enter ciphertext above to generate Rail Fence Brute-Force candidates '
                 '(K = 2 .. min(L - 1, ${RailFenceCipherEngine.maxCrackRails})).'
             : 'At least 3 transposable graphemes are required for Rail Fence '
-                'brute-force (current L = $transposableLength).';
+                'brute-force (current L = ${widget.transposableLength}).';
       } else {
         emptyMessage =
             'Enter ciphertext above to generate Smart Brute-Force candidates '
-            '(K = 1 .. ${maxModulus - 1}).';
+            '(K = 1 .. ${widget.maxModulus - 1}).';
       }
 
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLowest,
+          color: CryptoVaultColors.surfaceTerminal,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
+          border: Border.all(color: CryptoVaultColors.borderSubtle),
         ),
         child: Column(
           children: [
-            Icon(
+            const Icon(
               Icons.lock_clock_outlined,
-              size: 36,
-              color: theme.colorScheme.outline,
+              size: 34,
+              color: CryptoVaultColors.accentAmber,
             ),
             const SizedBox(height: 8),
             Text(
               emptyMessage,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: CryptoVaultTheme.mono(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: CryptoVaultColors.textSecondary,
+                height: 1.4,
               ),
             ),
           ],
@@ -86,11 +105,12 @@ class BruteForceListWidget extends StatelessWidget {
     }
 
     final String summaryText = _isRailFence
-        ? 'Generated ${candidates.length} candidates '
-            '(Rails K = ${candidates.first.key} .. ${candidates.last.key}). '
+        ? 'Generated ${widget.candidates.length} candidates '
+            '(Rails K = ${widget.candidates.first.key} .. ${widget.candidates.last.key}). '
             'Tap "Trace K" to inspect the Zig-Zag Matrix & Paper-Trace Table.'
-        : 'Generated ${candidates.length} candidates (K = 1 .. ${maxModulus - 1}). '
-            'Tap "Trace K" to verify any candidate in the Paper-Trace Table.';
+        : 'Generated ${widget.candidates.length} candidates '
+            '(K = 1 .. ${widget.maxModulus - 1}). '
+            'Tap "Trace K" to verify any candidate in the Inspector.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,22 +118,28 @@ class BruteForceListWidget extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.6),
+            color: CryptoVaultColors.surfaceTerminal,
             borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: CryptoVaultColors.accentCyan.withValues(alpha: 0.4),
+            ),
           ),
           child: Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.analytics_outlined,
-                size: 18,
-                color: theme.colorScheme.onSecondaryContainer,
+                size: 17,
+                color: CryptoVaultColors.accentCyan,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   summaryText,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSecondaryContainer,
+                  style: CryptoVaultTheme.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: CryptoVaultColors.textSecondary,
+                    height: 1.35,
                   ),
                 ),
               ),
@@ -124,76 +150,159 @@ class BruteForceListWidget extends StatelessWidget {
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: candidates.length,
+          itemCount: widget.candidates.length,
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
-            final BruteForceCandidate candidate = candidates[index];
-            final bool isInspected = inspectedCrackKey == candidate.key;
+            final BruteForceCandidate candidate = widget.candidates[index];
+            final bool isInspected = widget.inspectedCrackKey == candidate.key;
+            final bool isExpanded = _expandedKeys.contains(candidate.key);
             final String badgeLabel = _isRailFence
                 ? 'Rails K = ${candidate.key}'
                 : 'K = ${candidate.key}';
 
             return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isInspected
-                    ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35)
-                    : theme.colorScheme.surfaceContainerLowest,
+                    ? CryptoVaultColors.accentEmerald.withValues(alpha: 0.1)
+                    : CryptoVaultColors.surfaceTerminal,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isInspected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outlineVariant,
-                  width: isInspected ? 1.5 : 1.0,
+                      ? CryptoVaultColors.accentEmerald
+                      : CryptoVaultColors.borderSubtle,
+                  width: isInspected ? 1.4 : 1.0,
                 ),
               ),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          badgeLabel,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'monospace',
+                  InkWell(
+                    onTap: () => _toggleExpanded(candidate.key),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: CryptoVaultColors.accentEmerald
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: CryptoVaultColors.accentEmerald
+                                      .withValues(alpha: 0.65),
+                                ),
+                              ),
+                              child: Text(
+                                badgeLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: CryptoVaultTheme.mono(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: CryptoVaultColors.accentEmerald,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () =>
+                                widget.onTraceCandidate(candidate.key),
+                            icon: const Icon(
+                              Icons.table_chart_outlined,
+                              size: 14,
+                              color: CryptoVaultColors.accentEmerald,
+                            ),
+                            label: Text(
+                              'Trace K=${candidate.key}',
+                              style: CryptoVaultTheme.mono(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: CryptoVaultColors.accentEmerald,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          IconButton(
+                            onPressed: () =>
+                                _copyCandidate(context, candidate),
+                            icon: const Icon(
+                              Icons.copy_rounded,
+                              size: 16,
+                              color: CryptoVaultColors.textSecondary,
+                            ),
+                            tooltip: 'Copy Candidate $badgeLabel',
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 30,
+                              minHeight: 30,
+                            ),
+                            padding: EdgeInsets.zero,
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            isExpanded
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            size: 18,
+                            color: CryptoVaultColors.textSecondary,
+                          ),
+                        ],
                       ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: () => onTraceCandidate(candidate.key),
-                        icon: const Icon(Icons.table_chart_outlined, size: 16),
-                        label: Text('Trace K=${candidate.key}'),
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => _copyCandidate(context, candidate),
-                        icon: const Icon(Icons.copy_rounded, size: 18),
-                        tooltip: 'Copy Candidate $badgeLabel',
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  SelectableText(
-                    candidate.decryptedText,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontFamily: 'monospace',
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: SelectableText(
+                      candidate.decryptedText,
+                      maxLines: isExpanded ? null : 2,
+                      style: CryptoVaultTheme.mono(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: CryptoVaultColors.textPrimary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  if (isExpanded)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: CryptoVaultColors.surfaceCharcoal,
+                        border: Border(
+                          top: BorderSide(color: CryptoVaultColors.borderSubtle),
+                        ),
+                      ),
+                      child: Text(
+                        '${candidate.traceSteps.length} trace steps • Tap Trace K=${candidate.key} to open Inspector',
+                        style: CryptoVaultTheme.mono(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: CryptoVaultColors.accentCyan,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             );

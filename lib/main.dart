@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'features/cipher_workspace/presentation/cubit/cipher_workspace_cubit.dart';
 import 'features/cipher_workspace/presentation/pages/cipher_workspace_page.dart';
+import 'features/cipher_workspace/presentation/theme/crypto_vault_theme.dart';
+
+typedef CryptoVaultApp = MultiDomainCipherApp;
 
 void main() {
   runApp(const MultiDomainCipherApp());
@@ -12,28 +15,14 @@ class MultiDomainCipherApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Color seedColor = Color(0xFF1E40AF);
-
     return BlocProvider<CipherWorkspaceCubit>(
       create: (_) => CipherWorkspaceCubit(),
       child: MaterialApp(
-        title: 'Multi-Domain Caesar Cipher',
+        title: 'CryptoVault Studio',
         debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.system,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: seedColor,
-            brightness: Brightness.light,
-          ),
-        ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: seedColor,
-            brightness: Brightness.dark,
-          ),
-        ),
+        themeMode: ThemeMode.dark,
+        theme: CryptoVaultTheme.darkTheme,
+        darkTheme: CryptoVaultTheme.darkTheme,
         home: const CipherWorkspacePage(),
       ),
     );

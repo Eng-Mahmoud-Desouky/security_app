@@ -101,11 +101,30 @@ void main() {
     expect(emptyKeyResult.traceSteps.every((step) => step.isBypassed), isTrue);
   });
 
-  testWidgets('MultiDomainCipherApp renders workspace without layout errors',
+  testWidgets('CryptoVault Studio renders dark workspace without layout errors',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MultiDomainCipherApp());
-    expect(find.text('Multi-Domain Caesar Cipher'), findsOneWidget);
-    expect(find.text('Plaintext Input'), findsOneWidget);
+    expect(find.text('CryptoVault Studio'), findsOneWidget);
+    expect(find.text('INPUT BUFFER'), findsOneWidget);
+    expect(find.text('OUTPUT STREAM'), findsOneWidget);
+
+    final BuildContext scaffoldContext = tester.element(find.byType(Scaffold));
+    expect(Theme.of(scaffoldContext).brightness, Brightness.dark);
+
+    final Finder navBar = find.byType(NavigationBar);
+    expect(navBar, findsOneWidget);
+    expect(
+      find.descendant(of: navBar, matching: find.text('Caesar')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: navBar, matching: find.text('Vigenère')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: navBar, matching: find.text('Rail Fence')),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -114,36 +133,35 @@ void main() {
     await tester.pumpWidget(const MultiDomainCipherApp());
 
     // Enter Crack mode in Caesar
-    await tester.tap(find.text('Crack (Brute-Force)'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Crack'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Smart Brute-Force Bound'), findsOneWidget);
 
-    // Switch to Vigenere Cipher
-    await tester.tap(find.text('Vigenère'));
+    // Switch to Vigenere Cipher via bottom NavigationBar
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Vigenère'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Multi-Domain Vigenère Cipher'), findsOneWidget);
     expect(find.text('Polyalphabetic Keyword'), findsOneWidget);
+    expect(find.text('Key Stream:'), findsOneWidget);
     expect(find.textContaining('Smart Brute-Force Bound'), findsNothing);
-    expect(find.text('Plaintext Input'), findsOneWidget);
+    expect(find.text('PLAINTEXT'), findsOneWidget);
 
-    // Verify Crack segment is disabled in Vigenere mode
-    final segmentedButton = tester.widget<SegmentedButton<dynamic>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is SegmentedButton &&
-            widget.segments.any((s) => s.label is Text && (s.label as Text).data == 'Crack (Brute-Force)'),
-      ),
+    // Verify Crack ChoiceChip is disabled in Vigenere mode
+    final ChoiceChip crackChip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, 'Crack'),
     );
-    final crackSegment = segmentedButton.segments.firstWhere(
-      (s) => s.label is Text && (s.label as Text).data == 'Crack (Brute-Force)',
-    );
-    expect(crackSegment.enabled, isFalse);
+    expect(crackChip.onSelected, isNull);
 
-    // Tapping disabled Crack segment keeps Encrypt mode active
-    await tester.tap(find.text('Crack (Brute-Force)'));
+    // Tapping disabled Crack chip keeps Encrypt mode active
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Crack'));
     await tester.pumpAndSettle();
-    expect(find.text('Plaintext Input'), findsOneWidget);
+    expect(find.text('PLAINTEXT'), findsOneWidget);
     expect(find.textContaining('Smart Brute-Force Bound'), findsNothing);
   });
 
@@ -157,8 +175,13 @@ void main() {
     await tester.tap(find.byTooltip('Increment Key (K + 1)'));
     await tester.pumpAndSettle();
 
-    // Switch to Rail Fence
-    await tester.tap(find.text('Rail Fence'));
+    // Switch to Rail Fence via bottom NavigationBar
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Rail Fence'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Rail Fence Cipher'), findsOneWidget);
@@ -170,19 +193,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('4'), findsOneWidget);
 
-    await tester.tap(find.text('Caesar'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Caesar'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('5'), findsOneWidget);
 
     // Return to Rail Fence, decrement back to 3, enter multiline text, and turn OFF Preserve Spaces
-    await tester.tap(find.text('Rail Fence'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Rail Fence'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Decrement Rails (K - 1)'));
     await tester.pumpAndSettle();
     expect(find.text('3'), findsOneWidget);
 
     await tester.enterText(
-      find.byType(TextField).first,
+      find.byKey(const Key('input_buffer_field')),
       'A B\nC\tD',
     );
     await tester.pumpAndSettle();
@@ -199,10 +232,12 @@ void main() {
     final matrixFinder = find.byType(RailFenceMatrixWidget);
     expect(matrixFinder, findsOneWidget);
     final Directionality matrixDirection = tester.widget<Directionality>(
-      find.descendant(
-        of: matrixFinder,
-        matching: find.byType(Directionality),
-      ).first,
+      find
+          .descendant(
+            of: matrixFinder,
+            matching: find.byType(Directionality),
+          )
+          .first,
     );
     expect(matrixDirection.textDirection, TextDirection.ltr);
     expect(find.text('␣'), findsWidgets);
@@ -210,15 +245,15 @@ void main() {
     expect(find.text('⇥'), findsWidgets);
 
     // Test Crack mode in Rail Fence
-    await tester.ensureVisible(find.text('Crack (Brute-Force)'));
-    await tester.tap(find.text('Crack (Brute-Force)'));
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Crack'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Crack'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.textContaining('Crack Candidates'));
-    await tester.tap(find.textContaining('Crack Candidates'));
+    await tester.ensureVisible(find.textContaining('Crack ('));
+    await tester.tap(find.textContaining('Crack ('));
     await tester.pumpAndSettle();
     expect(find.text('Rails K = 2'), findsOneWidget);
 
-    // Trace candidate K=2 opens Trace & Matrix with reconstructed matrix
+    // Trace candidate K=2 opens Inspector with reconstructed matrix
     await tester.ensureVisible(find.text('Trace K=2'));
     await tester.tap(find.text('Trace K=2'));
     await tester.pumpAndSettle();
@@ -229,7 +264,8 @@ void main() {
     expect(find.text('Visual Zig-Zag Matrix (Reconstructed)'), findsOneWidget);
   });
 
-  testWidgets('Mobile 360x800 layout renders all 3 ciphers without overflow',
+  testWidgets(
+      'Mobile 360x800 layout renders all 3 ciphers with RTL/LTR text without overflow',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -240,11 +276,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Vigenère'));
+    await tester.enterText(
+      find.byKey(const Key('input_buffer_field')),
+      'مرحبا Hello 123',
+    );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Rail Fence'));
+    // Test Crack + Inspector in Caesar on 360x800
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Crack'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final Finder inspectorTab = find.descendant(
+      of: find.byType(TabBar),
+      matching: find.textContaining('Inspector'),
+    );
+    await tester.ensureVisible(inspectorTab);
+    await tester.tap(inspectorTab);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Switch to Vigenere on 360x800
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Vigenère'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Switch to Rail Fence + Trace & Matrix on 360x800
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Rail Fence'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

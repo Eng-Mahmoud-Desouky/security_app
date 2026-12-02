@@ -3,15 +3,41 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/cipher_workspace_cubit.dart';
 import '../cubit/cipher_workspace_state.dart';
+import '../theme/crypto_vault_theme.dart';
 import 'brute_force_list_widget.dart';
 import 'rail_fence_matrix_widget.dart';
 import 'trace_table_widget.dart';
 
-/// Output Section switching cleanly between the Output/Crack View and the
-/// Mathematical Paper-Trace Data Table (+ Visual Zig-Zag Matrix in Rail Fence mode)
-/// without nested vertical scroll viewports.
-class OutputSectionWidget extends StatelessWidget {
+/// Terminal OUTPUT STREAM and Inspector (Trace & Zig-Zag Matrix) panel driven by
+/// a Material TabBar synced with [CipherWorkspaceState.activeOutputTab].
+class OutputSectionWidget extends StatefulWidget {
   const OutputSectionWidget({super.key});
+
+  @override
+  State<OutputSectionWidget> createState() => _OutputSectionWidgetState();
+}
+
+class _OutputSectionWidgetState extends State<OutputSectionWidget>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    final WorkspaceOutputTab initialTab =
+        context.read<CipherWorkspaceCubit>().state.activeOutputTab;
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: initialTab == WorkspaceOutputTab.paperTrace ? 1 : 0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   Future<void> _copyOutput(BuildContext context, String output) async {
     if (output.isEmpty) return;
@@ -27,109 +53,157 @@ class OutputSectionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    return BlocListener<CipherWorkspaceCubit, CipherWorkspaceState>(
+      listenWhen: (previous, current) =>
+          previous.activeOutputTab != current.activeOutputTab,
+      listener: (context, state) {
+        final int targetIndex =
+            state.activeOutputTab == WorkspaceOutputTab.paperTrace ? 1 : 0;
+        if (_tabController.index != targetIndex) {
+          _tabController.animateTo(targetIndex);
+        }
+      },
+      child: BlocBuilder<CipherWorkspaceCubit, CipherWorkspaceState>(
+        builder: (context, state) {
+          final CipherWorkspaceCubit cubit =
+              context.read<CipherWorkspaceCubit>();
+          final bool isCrackMode =
+              state.operationMode == CipherOperationMode.crack;
+          final bool isRailFence = state.cipherType == CipherType.railFence;
+          final int stepCount = state.activeTraceSteps.length;
+          final String? validationMessage =
+              state.processResult.validationMessage;
 
-    return BlocBuilder<CipherWorkspaceCubit, CipherWorkspaceState>(
-      builder: (context, state) {
-        final CipherWorkspaceCubit cubit = context.read<CipherWorkspaceCubit>();
-        final bool isCrackMode =
-            state.operationMode == CipherOperationMode.crack;
-        final bool isRailFence = state.cipherType == CipherType.railFence;
-        final int stepCount = state.activeTraceSteps.length;
-        final String? validationMessage = state.processResult.validationMessage;
-
-        return Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+          return Container(
+            decoration: BoxDecoration(
+              color: CryptoVaultColors.surfaceCharcoal,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: CryptoVaultColors.borderSubtle),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SegmentedButton<WorkspaceOutputTab>(
-                  segments: <ButtonSegment<WorkspaceOutputTab>>[
-                    ButtonSegment<WorkspaceOutputTab>(
-                      value: WorkspaceOutputTab.resultOrCrack,
-                      icon: Icon(
-                        isCrackMode
-                            ? Icons.format_list_numbered_rounded
-                            : Icons.output_rounded,
+                Container(
+                  color: CryptoVaultColors.surfaceElevated,
+                  child: TabBar(
+                    controller: _tabController,
+                    onTap: (int index) {
+                      cubit.setOutputTab(
+                        index == 0
+                            ? WorkspaceOutputTab.resultOrCrack
+                            : WorkspaceOutputTab.paperTrace,
+                      );
+                    },
+                    tabs: <Tab>[
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isCrackMode
+                                  ? Icons.bolt_rounded
+                                  : Icons.terminal_rounded,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                isCrackMode
+                                    ? 'Crack (${state.bruteForceCandidates.length})'
+                                    : 'Output Stream',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      label: Text(
-                        isCrackMode
-                            ? 'Crack Candidates (${state.bruteForceCandidates.length})'
-                            : (state.operationMode ==
-                                    CipherOperationMode.encrypt
-                                ? 'Encrypted Output'
-                                : 'Decrypted Output'),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isRailFence
+                                  ? Icons.grid_on_rounded
+                                  : Icons.table_chart_outlined,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                isRailFence
+                                    ? 'Trace & Matrix ($stepCount)'
+                                    : 'Inspector ($stepCount)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    ButtonSegment<WorkspaceOutputTab>(
-                      value: WorkspaceOutputTab.paperTrace,
-                      icon: const Icon(Icons.table_chart_outlined),
-                      label: Text(
-                        isRailFence
-                            ? 'Trace & Matrix ($stepCount)'
-                            : 'Paper-Trace Table ($stepCount)',
-                      ),
-                    ),
-                  ],
-                  selected: <WorkspaceOutputTab>{state.activeOutputTab},
-                  onSelectionChanged: (Set<WorkspaceOutputTab> selection) {
-                    cubit.setOutputTab(selection.first);
-                  },
-                ),
-                const SizedBox(height: 14),
-                if (state.activeOutputTab ==
-                    WorkspaceOutputTab.resultOrCrack) ...[
-                  if (isCrackMode)
-                    BruteForceListWidget(
-                      candidates: state.bruteForceCandidates,
-                      maxModulus: state.maxDetectedModulus,
-                      inspectedCrackKey: state.inspectedCrackKey,
-                      onTraceCandidate: cubit.inspectCrackCandidate,
-                      cipherType: state.cipherType,
-                      transposableLength: state.transposableLength,
-                    )
-                  else
-                    _SingleResultView(
-                      outputText: state.processResult.outputText,
-                      cipherType: state.cipherType,
-                      operationMode: state.operationMode,
-                      keyUsed: isRailFence ? state.railFenceKey : state.key,
-                      vigenereKey: state.vigenereKey,
-                      validationMessage: validationMessage,
-                      onCopy: () =>
-                          _copyOutput(context, state.processResult.outputText),
-                      onUseAsInput: cubit.useOutputAsInput,
-                    ),
-                ] else ...[
-                  if (isRailFence && validationMessage != null) ...[
-                    _ValidationBanner(message: validationMessage),
-                    const SizedBox(height: 10),
-                  ],
-                  if (isRailFence &&
-                      state.processResult.railFenceMatrix != null) ...[
-                    RailFenceMatrixWidget(
-                      matrix: state.processResult.railFenceMatrix!,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  TraceTableWidget(
-                    traceSteps: state.activeTraceSteps,
-                    operationMode: state.operationMode,
-                    effectiveKey: state.effectiveTraceKey,
-                    cipherType: state.cipherType,
+                    ],
                   ),
-                ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: state.activeOutputTab ==
+                          WorkspaceOutputTab.resultOrCrack
+                      ? (isCrackMode
+                          ? BruteForceListWidget(
+                              candidates: state.bruteForceCandidates,
+                              maxModulus: state.maxDetectedModulus,
+                              inspectedCrackKey: state.inspectedCrackKey,
+                              onTraceCandidate: cubit.inspectCrackCandidate,
+                              cipherType: state.cipherType,
+                              transposableLength: state.transposableLength,
+                            )
+                          : _TerminalOutputStreamView(
+                              outputText: state.processResult.outputText,
+                              cipherType: state.cipherType,
+                              operationMode: state.operationMode,
+                              keyUsed: isRailFence
+                                  ? state.railFenceKey
+                                  : state.key,
+                              vigenereKey: state.vigenereKey,
+                              validationMessage: validationMessage,
+                              onCopy: () => _copyOutput(
+                                context,
+                                state.processResult.outputText,
+                              ),
+                              onUseAsInput: cubit.useOutputAsInput,
+                            ))
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (isRailFence && validationMessage != null) ...[
+                              _ValidationBanner(message: validationMessage),
+                              const SizedBox(height: 10),
+                            ],
+                            if (isRailFence &&
+                                state.processResult.railFenceMatrix !=
+                                    null) ...[
+                              RailFenceMatrixWidget(
+                                matrix: state.processResult.railFenceMatrix!,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            TraceTableWidget(
+                              traceSteps: state.activeTraceSteps,
+                              operationMode: state.operationMode,
+                              effectiveKey: state.effectiveTraceKey,
+                              cipherType: state.cipherType,
+                            ),
+                          ],
+                        ),
+                ),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -141,27 +215,30 @@ class _ValidationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
+        color: CryptoVaultColors.accentAmber.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: CryptoVaultColors.accentAmber.withValues(alpha: 0.6),
+        ),
       ),
       child: Row(
         children: [
-          Icon(
+          const Icon(
             Icons.warning_amber_rounded,
             size: 18,
-            color: theme.colorScheme.onErrorContainer,
+            color: CryptoVaultColors.accentAmber,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
+              style: CryptoVaultTheme.mono(
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
+                color: CryptoVaultColors.accentAmber,
               ),
             ),
           ),
@@ -171,7 +248,7 @@ class _ValidationBanner extends StatelessWidget {
   }
 }
 
-class _SingleResultView extends StatelessWidget {
+class _TerminalOutputStreamView extends StatelessWidget {
   final String outputText;
   final CipherType cipherType;
   final CipherOperationMode operationMode;
@@ -181,7 +258,7 @@ class _SingleResultView extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onUseAsInput;
 
-  const _SingleResultView({
+  const _TerminalOutputStreamView({
     required this.outputText,
     required this.cipherType,
     required this.operationMode,
@@ -194,18 +271,17 @@ class _SingleResultView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final bool hasOutput = outputText.isNotEmpty;
-    final String keyDescription;
+    final String keyPill;
     switch (cipherType) {
       case CipherType.vigenere:
-        keyDescription = 'Keyword = "$vigenereKey"';
+        keyPill = 'KEY = "$vigenereKey"';
         break;
       case CipherType.railFence:
-        keyDescription = 'Rails K = $keyUsed';
+        keyPill = 'RAILS K = $keyUsed';
         break;
       case CipherType.caesar:
-        keyDescription = 'K = $keyUsed';
+        keyPill = 'K = $keyUsed';
         break;
     }
 
@@ -222,36 +298,95 @@ class _SingleResultView extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 6,
           children: [
-            Text(
-              operationMode == CipherOperationMode.encrypt
-                  ? 'Ciphertext Result ($keyDescription)'
-                  : 'Plaintext Result ($keyDescription)',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
-              ),
-            ),
             Wrap(
-              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               runSpacing: 4,
               children: [
-                TextButton.icon(
-                  onPressed: hasOutput ? onUseAsInput : null,
-                  icon: const Icon(Icons.swap_vert_rounded, size: 18),
-                  label: const Text('Use as Input'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: CryptoVaultColors.accentCyan,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: CryptoVaultColors.accentCyan.withValues(
+                          alpha: 0.65,
+                        ),
+                        blurRadius: 6,
+                      ),
+                    ],
                   ),
                 ),
-                FilledButton.tonalIcon(
-                  onPressed: hasOutput ? onCopy : null,
-                  icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: const Text('Copy'),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                Text(
+                  'OUTPUT STREAM',
+                  style: CryptoVaultTheme.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: CryptoVaultColors.textPrimary,
+                    letterSpacing: 1.1,
                   ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: CryptoVaultColors.accentAmber.withValues(
+                      alpha: 0.14,
+                    ),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: CryptoVaultColors.accentAmber.withValues(
+                        alpha: 0.55,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    keyPill,
+                    style: CryptoVaultTheme.mono(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: CryptoVaultColors.accentAmber,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  onPressed: hasOutput ? onUseAsInput : null,
+                  tooltip: 'Swap Output to Input',
+                  constraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 34,
+                  ),
+                  padding: EdgeInsets.zero,
+                  iconSize: 18,
+                  color: CryptoVaultColors.accentCyan,
+                  disabledColor:
+                      CryptoVaultColors.textMuted.withValues(alpha: 0.4),
+                  icon: const Icon(Icons.swap_vert_rounded),
+                ),
+                IconButton(
+                  onPressed: hasOutput ? onCopy : null,
+                  tooltip: 'Copy Output',
+                  constraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 34,
+                  ),
+                  padding: EdgeInsets.zero,
+                  iconSize: 17,
+                  color: CryptoVaultColors.accentEmerald,
+                  disabledColor:
+                      CryptoVaultColors.textMuted.withValues(alpha: 0.4),
+                  icon: const Icon(Icons.copy_rounded),
                 ),
               ],
             ),
@@ -260,26 +395,29 @@ class _SingleResultView extends StatelessWidget {
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 84),
+          constraints: const BoxConstraints(minHeight: 88),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
+            color: CryptoVaultColors.surfaceTerminal,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: CryptoVaultColors.borderSubtle),
           ),
           child: hasOutput
               ? SelectableText(
                   outputText,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontFamily: 'monospace',
-                    height: 1.4,
+                  style: CryptoVaultTheme.mono(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: CryptoVaultColors.textPrimary,
+                    height: 1.45,
                   ),
                 )
               : Text(
-                  'Transformed result will appear here in real time...',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.outline,
-                    fontStyle: FontStyle.italic,
+                  '// Output stream awaits input...',
+                  style: CryptoVaultTheme.mono(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: CryptoVaultColors.textMuted,
                   ),
                 ),
         ),

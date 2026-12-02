@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/alphabets/predefined_domains.dart';
+import '../theme/crypto_vault_theme.dart';
 
 /// Controlled In-App Emoji Grid Picker (5x4 Modal Bottom Sheet) displaying the
 /// exact 20 emojis from `DOM_EMOJI` with their strict domain index `0..19` underneath.
-/// Prevents OS keyboard UTF-16 variation selector mismatches.
 class EmojiGridSheet extends StatelessWidget {
   final ValueChanged<String> onEmojiSelected;
 
@@ -20,8 +20,10 @@ class EmojiGridSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: CryptoVaultColors.surfaceCharcoal,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: CryptoVaultColors.borderSubtle),
       ),
       builder: (_) => EmojiGridSheet(onEmojiSelected: onEmojiSelected),
     );
@@ -41,9 +43,9 @@ class EmojiGridSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.emoji_emotions_outlined,
-                  color: theme.colorScheme.primary,
+                  color: CryptoVaultColors.accentEmerald,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -53,13 +55,14 @@ class EmojiGridSheet extends StatelessWidget {
                       Text(
                         'Controlled Emoji Matrix (DOM_EMOJI, N = 20)',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
+                          color: CryptoVaultColors.textPrimary,
                         ),
                       ),
                       Text(
                         'Tap an emoji to insert its exact grapheme cluster (Indices 0..19)',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: CryptoVaultColors.textSecondary,
                         ),
                       ),
                     ],
@@ -67,7 +70,10 @@ class EmojiGridSheet extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(
+                    Icons.close,
+                    color: CryptoVaultColors.textSecondary,
+                  ),
                   tooltip: 'Close',
                 ),
               ],
@@ -86,10 +92,13 @@ class EmojiGridSheet extends StatelessWidget {
               itemBuilder: (context, index) {
                 final String emoji = emojis[index];
                 return Material(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.6,
+                  color: CryptoVaultColors.surfaceTerminal,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(
+                      color: CryptoVaultColors.borderSubtle,
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
@@ -109,15 +118,22 @@ class EmojiGridSheet extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.primaryContainer,
+                            color: CryptoVaultColors.accentAmber.withValues(
+                              alpha: 0.14,
+                            ),
                             borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: CryptoVaultColors.accentAmber.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
                           ),
                           child: Text(
                             '$index',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onPrimaryContainer,
+                            style: CryptoVaultTheme.mono(
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              fontFamily: 'monospace',
+                              color: CryptoVaultColors.accentAmber,
                             ),
                           ),
                         ),

@@ -3,10 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubit/cipher_workspace_cubit.dart';
 import '../cubit/cipher_workspace_state.dart';
+import '../theme/crypto_vault_theme.dart';
 import 'emoji_grid_sheet.dart';
 
-/// Input Card containing the multiline RTL/LTR-aware TextField,
-/// Copy/Paste/Clear actions, Controlled Emoji Grid trigger, and Active Domain Badges.
+/// Terminal-style INPUT BUFFER panel with inline Paste/Copy/Clear actions,
+/// controlled Emoji Grid trigger, RTL/LTR-aware multiline field, and detected domain badges.
 class InputCardWidget extends StatefulWidget {
   const InputCardWidget({super.key});
 
@@ -20,7 +21,8 @@ class _InputCardWidgetState extends State<InputCardWidget> {
   @override
   void initState() {
     super.initState();
-    final initialText = context.read<CipherWorkspaceCubit>().state.inputText;
+    final String initialText =
+        context.read<CipherWorkspaceCubit>().state.inputText;
     _controller = TextEditingController(text: initialText);
   }
 
@@ -35,8 +37,8 @@ class _InputCardWidgetState extends State<InputCardWidget> {
     final String text = _controller.text;
     final TextSelection selection = _controller.selection;
 
-    String newText;
-    int newCursorOffset;
+    final String newText;
+    final int newCursorOffset;
 
     if (selection.isValid &&
         selection.start >= 0 &&
@@ -84,8 +86,6 @@ class _InputCardWidgetState extends State<InputCardWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
     return BlocListener<CipherWorkspaceCubit, CipherWorkspaceState>(
       listenWhen: (previous, current) =>
           previous.inputText != current.inputText,
@@ -102,104 +102,140 @@ class _InputCardWidgetState extends State<InputCardWidget> {
       child: BlocBuilder<CipherWorkspaceCubit, CipherWorkspaceState>(
         builder: (context, state) {
           final int graphemeCount = state.inputText.characters.length;
+          final bool isEncrypt =
+              state.operationMode == CipherOperationMode.encrypt;
+          final Color modeColor = isEncrypt
+              ? CryptoVaultColors.accentEmerald
+              : CryptoVaultColors.accentCyan;
 
-          return Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
+          return Container(
+            decoration: BoxDecoration(
+              color: CryptoVaultColors.surfaceCharcoal,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: CryptoVaultColors.borderSubtle),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: CryptoVaultColors.surfaceElevated,
+                    border: Border(
+                      bottom: BorderSide(color: CryptoVaultColors.borderSubtle),
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.edit_note_rounded,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            state.operationMode == CipherOperationMode.encrypt
-                                ? 'Plaintext Input'
-                                : 'Ciphertext Input',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: CryptoVaultColors.accentEmerald,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: CryptoVaultColors.accentEmerald
+                                  .withValues(alpha: 0.65),
+                              blurRadius: 6,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '$graphemeCount graphemes',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSecondaryContainer,
-                                fontWeight: FontWeight.w600,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              'INPUT BUFFER',
+                              style: CryptoVaultTheme.mono(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: CryptoVaultColors.textPrimary,
+                                letterSpacing: 1.1,
                               ),
                             ),
-                          ),
-                        ],
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: modeColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: modeColor.withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Text(
+                                isEncrypt ? 'PLAINTEXT' : 'CIPHERTEXT',
+                                style: CryptoVaultTheme.mono(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: modeColor,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: CryptoVaultColors.surfaceTerminal,
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: CryptoVaultColors.borderSubtle,
+                                ),
+                              ),
+                              child: Text(
+                                '$graphemeCount ch',
+                                style: CryptoVaultTheme.mono(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: CryptoVaultColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            onPressed: () {
-                              EmojiGridSheet.show(
-                                context,
-                                onEmojiSelected: _insertEmojiAtCursor,
-                              );
-                            },
-                            icon: const Icon(Icons.emoji_emotions_outlined),
-                            tooltip: 'Insert Emoji (DOM_EMOJI 0..19)',
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          IconButton(
-                            onPressed: _handlePaste,
-                            icon: const Icon(Icons.content_paste_rounded),
-                            tooltip: 'Paste',
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          IconButton(
-                            onPressed: state.inputText.isEmpty
-                                ? null
-                                : () => _handleCopy(state.inputText),
-                            icon: const Icon(Icons.copy_rounded),
-                            tooltip: 'Copy Input',
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          IconButton(
-                            onPressed: state.inputText.isEmpty
-                                ? null
-                                : () => context
-                                    .read<CipherWorkspaceCubit>()
-                                    .clearInput(),
-                            icon: const Icon(Icons.clear_rounded),
-                            tooltip: 'Clear Input',
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
+                      const SizedBox(width: 4),
+                      _buildHeaderAction(
+                        icon: Icons.content_paste_rounded,
+                        tooltip: 'Paste',
+                        onPressed: _handlePaste,
+                      ),
+                      _buildHeaderAction(
+                        icon: Icons.copy_rounded,
+                        tooltip: 'Copy Input',
+                        onPressed: state.inputText.isEmpty
+                            ? null
+                            : () => _handleCopy(state.inputText),
+                      ),
+                      _buildHeaderAction(
+                        icon: Icons.clear_rounded,
+                        tooltip: 'Clear Input',
+                        onPressed: state.inputText.isEmpty
+                            ? null
+                            : () => context
+                                .read<CipherWorkspaceCubit>()
+                                .clearInput(),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextField(
+                    key: const Key('input_buffer_field'),
                     controller: _controller,
                     minLines: 3,
                     maxLines: 5,
@@ -208,92 +244,135 @@ class _InputCardWidgetState extends State<InputCardWidget> {
                           .read<CipherWorkspaceCubit>()
                           .updateInputText(value);
                     },
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontFamily: 'monospace',
+                    style: CryptoVaultTheme.mono(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: CryptoVaultColors.textPrimary,
+                      height: 1.45,
                     ),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       hintText:
-                          'Enter multilingual text, symbols, or pick emojis (e.g. Hello مرحبا ❤️🛡️)...',
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceContainerLowest,
-                      contentPadding: const EdgeInsets.all(12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.grid_view_rounded),
-                        tooltip: 'Open Controlled Emoji Grid (0..19)',
-                        onPressed: () {
-                          EmojiGridSheet.show(
-                            context,
-                            onEmojiSelected: _insertEmojiAtCursor,
-                          );
-                        },
-                      ),
+                          '// Enter plaintext, RTL Arabic, symbols, or emojis...',
+                      contentPadding: EdgeInsets.all(12),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Icon(
-                        Icons.radar_rounded,
-                        size: 16,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Detected Domains:',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
+                      Tooltip(
+                        message: 'Open Controlled Emoji Grid (0..19)',
+                        child: Material(
+                          color: CryptoVaultColors.accentAmber
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () {
+                              EmojiGridSheet.show(
+                                context,
+                                onEmojiSelected: _insertEmojiAtCursor,
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: CryptoVaultColors.accentAmber
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.emoji_emotions_outlined,
+                                    size: 15,
+                                    color: CryptoVaultColors.accentAmber,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Emoji Grid',
+                                    style: CryptoVaultTheme.mono(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: CryptoVaultColors.accentAmber,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: state.detectedDomains.isEmpty
-                            ? Text(
-                                'None (Fallback Max N = ${state.maxDetectedModulus})',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontStyle: FontStyle.italic,
-                                  color: theme.colorScheme.outline,
-                                ),
-                              )
-                            : Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: state.detectedDomains.map((domain) {
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.primaryContainer,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      domain.badgeLabel,
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: theme
-                                            .colorScheme.onPrimaryContainer,
-                                        fontWeight: FontWeight.bold,
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
+                      if (state.detectedDomains.isEmpty)
+                        Text(
+                          'Domains: Auto (N=${state.maxDetectedModulus})',
+                          style: CryptoVaultTheme.mono(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: CryptoVaultColors.textMuted,
+                          ),
+                        )
+                      else
+                        ...state.detectedDomains.map((domain) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: CryptoVaultColors.accentCyan
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: CryptoVaultColors.accentCyan
+                                    .withValues(alpha: 0.5),
                               ),
-                      ),
+                            ),
+                            child: Text(
+                              domain.badgeLabel,
+                              style: CryptoVaultTheme.mono(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: CryptoVaultColors.accentCyan,
+                              ),
+                            ),
+                          );
+                        }),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildHeaderAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      padding: EdgeInsets.zero,
+      iconSize: 17,
+      color: CryptoVaultColors.textSecondary,
+      disabledColor: CryptoVaultColors.textMuted.withValues(alpha: 0.4),
+      icon: Icon(icon),
     );
   }
 }
