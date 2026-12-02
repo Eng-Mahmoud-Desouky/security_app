@@ -1,4 +1,4 @@
-# Multi-Domain Caesar & Vigenère Cipher Engine - SRS & Reference Spec
+# Multi-Domain Caesar, Vigenère & Rail Fence Cipher Engine - SRS & Reference Spec
 
 ## 1. Core Functional Requirements
 | ID | Requirement | Mathematical / Logic Rule | Purpose |
@@ -6,10 +6,12 @@
 | **FR-01** | **Multi-Domain Alphabet Routing** | Per-character routing across 10 mutually exclusive character matrices ($N_D$). | Deterministic paper verification & multi-language support. |
 | **FR-02** | **Caesar Encryption** | $C = ((P + K) \bmod N_D + N_D) \bmod N_D$ | Shift character index forward within its own domain $D$. |
 | **FR-03** | **Caesar Decryption** | $P = ((C - K) \bmod N_D + N_D) \bmod N_D$ | Restore original character index handling negative shifts safely. |
-| **FR-04** | **Smart Brute-Force (Crack)** | Iterate $K \in [1 \dots \max(N_{\text{detected}}) - 1]$ (Caesar mode only) | Crack ciphertext without knowing $K$ based on detected domains. |
-| **FR-05** | **Mathematical Trace Inspector** | Display per-grapheme table: `Char \| Domain (N) \| Index P \| Formula \| New Index C \| Result`. Caesar: `(P ± K) mod N = C`; Vigenère: `[keyChar=K] (P + K) mod N = C` (encrypt) / `[keyChar=K] (C - K) mod N = P` (decrypt). | 100% instant match with manual paper solution. |
+| **FR-04** | **Smart Brute-Force (Crack)** | **Caesar:** Iterate $K \in [1 \dots \max(N_{\text{detected}}) - 1]$. **Rail Fence:** Iterate $K \in [2 \dots \min(L - 1, 20)]$ where $L$ is transposable grapheme count (returns empty for $L \le 2$). Disabled in Vigenère mode. | Crack ciphertext without knowing key $K$ for Caesar and Rail Fence. |
+| **FR-05** | **Mathematical Trace Inspector** | Display per-grapheme table. **Caesar:** `(P ± K) mod N = C`. **Vigenère:** `[keyChar=K] (P ± K) mod N = C`. **Rail Fence:** `Col i -> Rail r -> Out j` (encrypt) / `In i -> Rail r -> Col j` (decrypt) + explicit LTR Visual Zig-Zag Matrix. Visible whitespace symbols (`␣`, `↵`, `⇥`) render unambiguously. | 100% instant match with manual paper solution. |
 | **FR-06** | **Vigenère Polyalphabetic Routing & Key Stream** | Parse keyword via `keyword.characters` into valid `VigenereKeyToken` entries (grapheme, domain, index $K_i$). Ignore spaces (when `preserveSpaces` is ON) and unknown chars; if cleaned keyword is empty, return input unchanged with `validationMessage`. Maintain independent `keyStep` pointer incremented **only** after a valid character encryption/decryption (bypassed spaces/unknowns do not advance `keyStep`). | Multi-domain keyword alignment without losing sync on bypassed characters. |
 | **FR-07** | **Vigenère Encryption & Decryption** | Using `keyToken = keyTokens[keyStep % keyTokens.length]` (index $K$ in key character's domain): Encrypt $C = ((P + K) \bmod N_D + N_D) \bmod N_D$; Decrypt $P_{\text{orig}} = ((C - K) \bmod N_D + N_D) \bmod N_D$. Output symbol is resolved in the **input character's domain $D$**. | Polyalphabetic shifting while strictly preserving input case and domain. |
+| **FR-08** | **Rail Fence Transposition & Validation** | Segment input via `input.characters`. When `preserveSpaces` is ON, anchor all whitespace graphemes (`' '`, `'\n'`, `'\r'`, `'\r\n'`, `'\t'`) at original indices and mark bypassed; when OFF, include whitespace in the zig-zag matrix. If input is empty -> return empty output; if $K < 2$ or $K \ge L$ -> return input unchanged with actionable `validationMessage` (no unhandled exceptions). **Encrypt:** write transposable graphemes along rails $0 \to K-1 \to 0$ and read row-by-row. **Decrypt:** compute exact rail lengths/columns for $(L, K)$, fill rails sequentially, and read along the zig-zag path. | Grapheme-safe zig-zag transposition across arbitrary scripts & emojis. |
+| **FR-09** | **Visual Zig-Zag Rail Matrix** | Render an explicit `TextDirection.ltr`, horizontally scrollable $K \times L$ grid highlighting each occupied rail cell (`grapheme` + cipher order `#n`) and anchored whitespace indices footer. | Instant visual verification against manual paper rail diagrams, including RTL inputs. |
 
 ## 2. Mutually Exclusive Character Domain Matrices (Strict Indexing 0 to N-1)
 - **DOM_AR (N = 36):** `ابتثجحخدذرزسشصضطظعغفقكلمنهويأإآؤئءةى`
@@ -37,26 +39,28 @@
 
 ## 3. User Stories & Acceptance Criteria
 - **US-01 (User Input & Controls):**
-  1. Top Cipher Algorithm Selector (`SegmentedButton<CipherType>`): `Caesar Cipher` | `Vigenère Cipher`.
+  1. Top Cipher Algorithm Selector (`SegmentedButton<CipherType>`): `Caesar` | `Vigenère` | `Rail Fence`.
   2. Multiline TextField supporting RTL/LTR mixed text with Copy, Paste, and Clear buttons.
   3. Controlled In-App Emoji Grid Picker (5x4 Modal Bottom Sheet or Popover triggered by an icon inside the input or keyword TextField) displaying the exact 20 emojis from `DOM_EMOJI` with their index `0..19` underneath to prevent OS keyboard UTF-16 variation selector mismatches.
-  4. Segmented Operation Selector: `Encrypt` | `Decrypt` | `Crack (Brute-Force)`. Selecting `Vigenère Cipher` while in `Crack (Brute-Force)` mode automatically switches the operation mode to `Encrypt` and disables the `Crack (Brute-Force)` segment.
+  4. Segmented Operation Selector: `Encrypt` | `Decrypt` | `Crack (Brute-Force)`. Selecting `Vigenère` while in `Crack (Brute-Force)` mode automatically switches the operation mode to `Encrypt` and disables the `Crack (Brute-Force)` segment. `Crack (Brute-Force)` remains enabled for both `Caesar` and `Rail Fence`.
   5. Dynamic Key Control:
-     - **Caesar mode:** Integer Key Input (`K`) with `+` / `-` stepper buttons (disabled/hidden in `Crack` mode).
+     - **Caesar mode:** Integer Key Input (`K`) with `+` / `-` stepper buttons (hidden in `Crack` mode).
      - **Vigenère mode:** Polyalphabetic Keyword `TextField` (default `'KEY'`) supporting multi-domain characters and `EmojiGridSheet` insertion, Clear button, live `Key Stream` token badges (`[grapheme=index]`), and an empty/invalid keyword validation alert when no valid domain characters remain.
-  6. Toggle Switch: `"Preserve Spaces & Unknowns"` (Default: ON -> spaces `' '` and unknown characters bypass shifting and remain unchanged; OFF -> space is routed to `DOM_SYM` index 0).
+     - **Rail Fence mode:** Integer Key Stepper (`Rails (K)`, default `3`, independent from Caesar `key`) with `+` / `-` buttons (hidden in `Crack` mode) and non-throwing validation banner when $K < 2$ or $K \ge L$.
+  6. Toggle Switch: `"Preserve Spaces & Unknowns"` (Default: ON -> in Caesar/Vigenère, `' '` and unknown chars bypass shifting; in Rail Fence, whitespace graphemes `' '`, `'\n'`, `'\r'`, `'\r\n'`, `'\t'` remain anchored at original indices while all other graphemes transpose. OFF -> Caesar/Vigenère route `' '` to `DOM_SYM` index 0; Rail Fence includes whitespace graphemes directly in the zig-zag matrix).
 - **US-02 (Grapheme-Aware Per-Character Routing):**
-  1. MUST iterate over input text using Flutter's `characters` package (`input.characters` and `keyword.characters`) so multi-byte emojis (like `❤️` or `🛡️`) are processed as single atomic graphemes.
+  1. MUST iterate over input text using Flutter's `characters` package (`input.characters` and `keyword.characters`) so multi-byte emojis (like `❤️` or `🛡️`) and Arabic combining marks remain single atomic graphemes.
   2. Each grapheme is matched against the predefined `CharacterDomain` list (Stored as explicit `List<String>` per domain, NOT raw String indexing).
-- **US-03 (Smart Multi-Domain Brute-Force):**
-  1. Available in **Caesar** mode only. Detect active domains in the input text and display them as UI Badges (e.g., `AR (36)`, `EN_UPPER (26)`).
-  2. Determine max bound $M = \max(N_{\text{detected}})$ (fallback to 36 if none detected) and generate candidate decryptions for $K \in [1 \dots M-1]$.
-- **US-04 (Interactive Paper-Trace Inspector):**
-  1. A dedicated tab/expandable view showing a clean data table of every character transformation: `Char`, `Domain (N)`, `Index P`, `Formula`, `New Index C`, `Result`.
-  2. In Vigenère mode, the `Formula` column explicitly records the matched key grapheme and its index (e.g., `[K=10] (7 + 10) mod 26 = 17` for encrypt; `[K=10] (17 - 10) mod 26 = 7` for decrypt), while bypassed spaces/unknowns are flagged as bypassed rows without advancing `keyStep`.
+- **US-03 (Smart Multi-Domain & Rail Fence Brute-Force):**
+  1. **Caesar:** Detect active domains in the input text and display them as UI Badges (e.g., `AR (36)`, `EN_UPPER (26)`). Determine max bound $M = \max(N_{\text{detected}})$ (fallback to 36 if none detected) and generate candidate decryptions for $K \in [1 \dots M-1]$.
+  2. **Rail Fence:** Compute transposable length $L$ and generate candidate decryptions for $K \in [2 \dots \min(L - 1, 20)]$. Handle $L \le 2$ gracefully with an empty candidate list and helpful guidance.
+- **US-04 (Interactive Paper-Trace Inspector & Visual Zig-Zag Matrix):**
+  1. A dedicated tab showing a clean data table of every character transformation: `Char`, `Domain (N)`, `Index P`, `Formula`, `New Index C`, `Result` (adapted in Rail Fence mode to `#`, `Char`, `Rail (K)`, `In Pos`, `Mapping Formula`, `Out Pos`, `Result`).
+  2. In Vigenère mode, the `Formula` column explicitly records the matched key grapheme and its index (e.g., `[K=10] (7 + 10) mod 26 = 17`), while bypassed spaces/unknowns are flagged as bypassed rows without advancing `keyStep`.
+  3. In Rail Fence mode, render an explicit LTR, horizontally scrollable `RailFenceMatrixWidget` above the trace table displaying rails `R0..R(K-1)`, columns `0..L-1`, cipher read order `#n`, anchored whitespace footer, and visible whitespace indicators (`␣`, `↵`, `⇥`) matching `TraceTableWidget`.
 
 ## 4. Clean Architecture & Extensibility Structure
 - `lib/core/alphabets/`: `CharacterDomain` entity and `PredefinedDomains` registry.
-- `lib/domain/entities/`: `CharTraceStep`, `CipherProcessResult` (with optional `validationMessage`), and `BruteForceCandidate`.
-- `lib/domain/ciphers/`: Abstract `CipherEngine` interface (Strategy Pattern for weekly new ciphers), `CaesarCipherEngine`, and `VigenereCipherEngine` (with `VigenereKeyToken`) in `vigenere_cipher_engine.dart`.
-- `lib/features/cipher_workspace/presentation/`: `CipherWorkspaceCubit` & `CipherWorkspaceState` (via `flutter_bloc` & `equatable`, tracking `CipherType` (`caesar`, `vigenere`) and `vigenereKey`), Main Workspace Screen, Control Bar Widget, Output Section Widget, Controlled Emoji Grid Sheet, Trace Table Widget, and Brute-Force Results List.
+- `lib/domain/entities/`: `CharTraceStep`, `CipherProcessResult` (with optional `validationMessage` and nullable `railFenceMatrix`), `RailFenceMatrix` / `RailFenceCell`, and `BruteForceCandidate`.
+- `lib/domain/ciphers/`: Abstract `CipherEngine` interface (Strategy Pattern for weekly new ciphers), `CaesarCipherEngine`, `VigenereCipherEngine` (with `VigenereKeyToken`), and `RailFenceCipherEngine`.
+- `lib/features/cipher_workspace/presentation/`: `CipherWorkspaceCubit` & `CipherWorkspaceState` (via `flutter_bloc` & `equatable`, tracking `CipherType` (`caesar`, `vigenere`, `railFence`), `key`, `railFenceKey`, `vigenereKey`, and `transposableLength`), Main Workspace Screen, Control Bar Widget, Output Section Widget, Visual Zig-Zag Matrix Widget, Controlled Emoji Grid Sheet, Trace Table Widget, and Brute-Force Results List.

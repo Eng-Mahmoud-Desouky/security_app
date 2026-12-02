@@ -1,25 +1,27 @@
+import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/alphabets/character_domain.dart';
 import '../../../../domain/ciphers/caesar_cipher_engine.dart';
 import '../../../../domain/ciphers/cipher_engine.dart';
+import '../../../../domain/ciphers/rail_fence_cipher_engine.dart';
 import '../../../../domain/ciphers/vigenere_cipher_engine.dart';
 import '../../../../domain/entities/brute_force_candidate.dart';
 import '../../../../domain/entities/cipher_process_result.dart';
 import 'cipher_workspace_state.dart';
 
-/// Reactive Cubit managing the Multi-Domain Caesar & Vigenère Cipher workspace.
+/// Reactive Cubit managing the Multi-Domain Caesar, Vigenère & Rail Fence Cipher workspace.
 class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
   static const CaesarCipherEngine _caesarEngine = CaesarCipherEngine();
   static const VigenereCipherEngine _vigenereEngine = VigenereCipherEngine();
+  static const RailFenceCipherEngine _railFenceEngine = RailFenceCipherEngine();
 
   CipherWorkspaceCubit({CipherEngine? initialEngine})
       : super(
           _computeState(
-            cipherType: initialEngine is VigenereCipherEngine
-                ? CipherType.vigenere
-                : CipherType.caesar,
+            cipherType: _cipherTypeForEngine(initialEngine),
             inputText: '',
             key: 3,
+            railFenceKey: RailFenceCipherEngine.defaultRails,
             vigenereKey: 'KEY',
             operationMode: CipherOperationMode.encrypt,
             preserveSpaces: true,
@@ -29,11 +31,27 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
           ),
         );
 
-  /// Switches between Caesar and Vigenère cipher engines.
+  static CipherType _cipherTypeForEngine(CipherEngine? engine) {
+    if (engine is VigenereCipherEngine) return CipherType.vigenere;
+    if (engine is RailFenceCipherEngine) return CipherType.railFence;
+    return CipherType.caesar;
+  }
+
+  static CipherEngine _engineForCipherType(CipherType cipherType) {
+    switch (cipherType) {
+      case CipherType.caesar:
+        return _caesarEngine;
+      case CipherType.vigenere:
+        return _vigenereEngine;
+      case CipherType.railFence:
+        return _railFenceEngine;
+    }
+  }
+
+  /// Switches between Caesar, Vigenère, and Rail Fence cipher engines.
   /// If switching to Vigenère while in Crack mode, automatically transitions to Encrypt.
   void setCipherType(CipherType cipherType) {
-    final CipherEngine nextEngine =
-        cipherType == CipherType.vigenere ? _vigenereEngine : _caesarEngine;
+    final CipherEngine nextEngine = _engineForCipherType(cipherType);
     final CipherOperationMode nextMode =
         cipherType == CipherType.vigenere &&
                 state.operationMode == CipherOperationMode.crack
@@ -45,12 +63,13 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: cipherType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: nextMode,
         preserveSpaces: state.preserveSpaces,
         activeEngine: nextEngine,
         inspectedCrackKey:
-            cipherType == CipherType.vigenere ? null : state.inspectedCrackKey,
+            cipherType != state.cipherType ? null : state.inspectedCrackKey,
         activeOutputTab: state.activeOutputTab,
       ),
     );
@@ -63,6 +82,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: vigenereKey,
         operationMode: state.operationMode,
         preserveSpaces: state.preserveSpaces,
@@ -80,6 +100,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: text,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: state.operationMode,
         preserveSpaces: state.preserveSpaces,
@@ -108,6 +129,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.processResult.outputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: nextMode,
         preserveSpaces: state.preserveSpaces,
@@ -125,6 +147,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.inputText,
         key: newKey,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: state.operationMode,
         preserveSpaces: state.preserveSpaces,
@@ -135,11 +158,36 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
     );
   }
 
-  /// Increments the shift key K by 1.
+  /// Increments the Caesar shift key K by 1.
   void incrementKey() => updateKey(state.key + 1);
 
-  /// Decrements the shift key K by 1.
+  /// Decrements the Caesar shift key K by 1.
   void decrementKey() => updateKey(state.key - 1);
+
+  /// Updates the Rail Fence rail count K.
+  void updateRailFenceKey(int newRails) {
+    emit(
+      _computeState(
+        cipherType: state.cipherType,
+        inputText: state.inputText,
+        key: state.key,
+        railFenceKey: newRails,
+        vigenereKey: state.vigenereKey,
+        operationMode: state.operationMode,
+        preserveSpaces: state.preserveSpaces,
+        activeEngine: state.activeEngine,
+        inspectedCrackKey: state.inspectedCrackKey,
+        activeOutputTab: state.activeOutputTab,
+      ),
+    );
+  }
+
+  /// Increments the Rail Fence rail count K by 1.
+  void incrementRailFenceKey() => updateRailFenceKey(state.railFenceKey + 1);
+
+  /// Decrements the Rail Fence rail count K by 1 (clamped at 1 via stepper to demonstrate validation).
+  void decrementRailFenceKey() =>
+      updateRailFenceKey(math.max(1, state.railFenceKey - 1));
 
   /// Switches the operation mode (`Encrypt`, `Decrypt`, `Crack`).
   /// Guards against `Crack` mode when `cipherType` is `CipherType.vigenere`.
@@ -155,12 +203,12 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: safeMode,
         preserveSpaces: state.preserveSpaces,
         activeEngine: state.activeEngine,
-        inspectedCrackKey:
-            safeMode == CipherOperationMode.crack ? 1 : null,
+        inspectedCrackKey: null,
         activeOutputTab: state.activeOutputTab,
       ),
     );
@@ -173,6 +221,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: state.operationMode,
         preserveSpaces: preserve,
@@ -190,6 +239,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: state.operationMode,
         preserveSpaces: state.preserveSpaces,
@@ -208,6 +258,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: state.operationMode,
         preserveSpaces: state.preserveSpaces,
@@ -218,11 +269,9 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
     );
   }
 
-  /// Swaps the active cipher strategy engine (for future weekly cipher additions).
+  /// Swaps the active cipher strategy engine.
   void selectCipherEngine(CipherEngine engine) {
-    final CipherType nextType = engine is VigenereCipherEngine
-        ? CipherType.vigenere
-        : CipherType.caesar;
+    final CipherType nextType = _cipherTypeForEngine(engine);
     final CipherOperationMode nextMode =
         nextType == CipherType.vigenere &&
                 state.operationMode == CipherOperationMode.crack
@@ -234,6 +283,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: nextType,
         inputText: state.inputText,
         key: state.key,
+        railFenceKey: state.railFenceKey,
         vigenereKey: state.vigenereKey,
         operationMode: nextMode,
         preserveSpaces: state.preserveSpaces,
@@ -251,6 +301,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
         cipherType: state.cipherType,
         inputText: '',
         key: 3,
+        railFenceKey: RailFenceCipherEngine.defaultRails,
         vigenereKey: 'KEY',
         operationMode: CipherOperationMode.encrypt,
         preserveSpaces: true,
@@ -265,6 +316,7 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
     required CipherType cipherType,
     required String inputText,
     required int key,
+    required int railFenceKey,
     required String vigenereKey,
     required CipherOperationMode operationMode,
     required bool preserveSpaces,
@@ -283,6 +335,11 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
       preserveSpaces: preserveSpaces,
     );
     final int maxModulus = activeEngine.calculateMaxModulus(detectedDomains);
+    final int transposableLength =
+        RailFenceCipherEngine.countTransposableGraphemes(
+      inputText,
+      preserveSpaces: preserveSpaces,
+    );
 
     CipherProcessResult processResult;
     List<BruteForceCandidate> bruteForceCandidates = const [];
@@ -308,18 +365,20 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
           break;
       }
     } else {
+      final int activeIntKey =
+          cipherType == CipherType.railFence ? railFenceKey : key;
       switch (effectiveMode) {
         case CipherOperationMode.encrypt:
           processResult = activeEngine.encrypt(
             inputText,
-            key: key,
+            key: activeIntKey,
             preserveSpaces: preserveSpaces,
           );
           break;
         case CipherOperationMode.decrypt:
           processResult = activeEngine.decrypt(
             inputText,
-            key: key,
+            key: activeIntKey,
             preserveSpaces: preserveSpaces,
           );
           break;
@@ -328,16 +387,22 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
             inputText,
             preserveSpaces: preserveSpaces,
           );
-          if (resolvedInspectedKey == null ||
-              resolvedInspectedKey < 1 ||
-              resolvedInspectedKey >= maxModulus) {
-            resolvedInspectedKey = 1;
+          if (bruteForceCandidates.isEmpty) {
+            resolvedInspectedKey = null;
+            processResult = const CipherProcessResult.empty();
+          } else {
+            final int selectedKey = (resolvedInspectedKey != null &&
+                    bruteForceCandidates
+                        .any((c) => c.key == resolvedInspectedKey))
+                ? resolvedInspectedKey
+                : bruteForceCandidates.first.key;
+            resolvedInspectedKey = selectedKey;
+            processResult = activeEngine.decrypt(
+              inputText,
+              key: selectedKey,
+              preserveSpaces: preserveSpaces,
+            );
           }
-          processResult = activeEngine.decrypt(
-            inputText,
-            key: resolvedInspectedKey,
-            preserveSpaces: preserveSpaces,
-          );
           break;
       }
     }
@@ -346,7 +411,9 @@ class CipherWorkspaceCubit extends Cubit<CipherWorkspaceState> {
       cipherType: cipherType,
       inputText: inputText,
       key: key,
+      railFenceKey: railFenceKey,
       vigenereKey: vigenereKey,
+      transposableLength: transposableLength,
       operationMode: effectiveMode,
       preserveSpaces: preserveSpaces,
       activeEngine: activeEngine,

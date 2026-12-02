@@ -102,16 +102,46 @@ class CipherWorkspacePage extends StatelessWidget {
                               ),
                               const SizedBox(height: 8),
                               SegmentedButton<CipherType>(
+                                showSelectedIcon: false,
+                                style: SegmentedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                ),
                                 segments: const <ButtonSegment<CipherType>>[
                                   ButtonSegment<CipherType>(
                                     value: CipherType.caesar,
-                                    label: Text('Caesar Cipher'),
-                                    icon: Icon(Icons.dialpad_rounded),
+                                    label: Text(
+                                      'Caesar',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    icon: Icon(Icons.dialpad_rounded, size: 18),
                                   ),
                                   ButtonSegment<CipherType>(
                                     value: CipherType.vigenere,
-                                    label: Text('Vigenère Cipher'),
-                                    icon: Icon(Icons.vpn_key_rounded),
+                                    label: Text(
+                                      'Vigenère',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    icon: Icon(Icons.vpn_key_rounded, size: 18),
+                                  ),
+                                  ButtonSegment<CipherType>(
+                                    value: CipherType.railFence,
+                                    label: Text(
+                                      'Rail Fence',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    icon: Icon(
+                                      Icons.show_chart_rounded,
+                                      size: 18,
+                                    ),
                                   ),
                                 ],
                                 selected: <CipherType>{state.cipherType},

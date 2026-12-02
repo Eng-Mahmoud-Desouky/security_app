@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../domain/ciphers/rail_fence_cipher_engine.dart';
 import '../../../../domain/entities/brute_force_candidate.dart';
+import '../cubit/cipher_workspace_state.dart';
 
-/// Displays the Smart Brute-Force candidate list for K in [1 .. max(N_detected) - 1].
+/// Displays the Smart Brute-Force candidate list for Caesar or Rail Fence.
 /// Uses `shrinkWrap: true` and `NeverScrollableScrollPhysics()` so it embeds safely
 /// inside the parent `SingleChildScrollView` without unbounded height exceptions.
 class BruteForceListWidget extends StatelessWidget {
@@ -10,6 +12,8 @@ class BruteForceListWidget extends StatelessWidget {
   final int maxModulus;
   final int? inspectedCrackKey;
   final ValueChanged<int> onTraceCandidate;
+  final CipherType cipherType;
+  final int transposableLength;
 
   const BruteForceListWidget({
     super.key,
@@ -17,14 +21,19 @@ class BruteForceListWidget extends StatelessWidget {
     required this.maxModulus,
     required this.inspectedCrackKey,
     required this.onTraceCandidate,
+    this.cipherType = CipherType.caesar,
+    this.transposableLength = 0,
   });
+
+  bool get _isRailFence => cipherType == CipherType.railFence;
 
   Future<void> _copyCandidate(BuildContext context, BruteForceCandidate c) async {
     await Clipboard.setData(ClipboardData(text: c.decryptedText));
     if (!context.mounted) return;
+    final String keyLabel = _isRailFence ? 'Rails K = ${c.key}' : 'K = ${c.key}';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Copied candidate K = ${c.key} to clipboard'),
+        content: Text('Copied candidate $keyLabel to clipboard'),
         duration: const Duration(seconds: 1),
       ),
     );
@@ -35,6 +44,19 @@ class BruteForceListWidget extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
 
     if (candidates.isEmpty) {
+      final String emptyMessage;
+      if (_isRailFence) {
+        emptyMessage = transposableLength == 0
+            ? 'Enter ciphertext above to generate Rail Fence Brute-Force candidates '
+                '(K = 2 .. min(L - 1, ${RailFenceCipherEngine.maxCrackRails})).'
+            : 'At least 3 transposable graphemes are required for Rail Fence '
+                'brute-force (current L = $transposableLength).';
+      } else {
+        emptyMessage =
+            'Enter ciphertext above to generate Smart Brute-Force candidates '
+            '(K = 1 .. ${maxModulus - 1}).';
+      }
+
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
@@ -52,8 +74,7 @@ class BruteForceListWidget extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Enter ciphertext above to generate Smart Brute-Force candidates '
-              '(K = 1 .. ${maxModulus - 1}).',
+              emptyMessage,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -63,6 +84,13 @@ class BruteForceListWidget extends StatelessWidget {
         ),
       );
     }
+
+    final String summaryText = _isRailFence
+        ? 'Generated ${candidates.length} candidates '
+            '(Rails K = ${candidates.first.key} .. ${candidates.last.key}). '
+            'Tap "Trace K" to inspect the Zig-Zag Matrix & Paper-Trace Table.'
+        : 'Generated ${candidates.length} candidates (K = 1 .. ${maxModulus - 1}). '
+            'Tap "Trace K" to verify any candidate in the Paper-Trace Table.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -83,8 +111,7 @@ class BruteForceListWidget extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Generated ${candidates.length} candidates (K = 1 .. ${maxModulus - 1}). '
-                  'Tap "Trace K" to verify any candidate in the Paper-Trace Table.',
+                  summaryText,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSecondaryContainer,
                   ),
@@ -102,6 +129,9 @@ class BruteForceListWidget extends StatelessWidget {
           itemBuilder: (context, index) {
             final BruteForceCandidate candidate = candidates[index];
             final bool isInspected = inspectedCrackKey == candidate.key;
+            final String badgeLabel = _isRailFence
+                ? 'Rails K = ${candidate.key}'
+                : 'K = ${candidate.key}';
 
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -132,7 +162,7 @@ class BruteForceListWidget extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'K = ${candidate.key}',
+                          badgeLabel,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onPrimaryContainer,
                             fontWeight: FontWeight.bold,
@@ -152,7 +182,7 @@ class BruteForceListWidget extends StatelessWidget {
                       IconButton(
                         onPressed: () => _copyCandidate(context, candidate),
                         icon: const Icon(Icons.copy_rounded, size: 18),
-                        tooltip: 'Copy Candidate K = ${candidate.key}',
+                        tooltip: 'Copy Candidate $badgeLabel',
                         visualDensity: VisualDensity.compact,
                       ),
                     ],

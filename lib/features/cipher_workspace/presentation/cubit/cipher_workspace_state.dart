@@ -9,6 +9,7 @@ import '../../../../domain/entities/cipher_process_result.dart';
 enum CipherType {
   caesar,
   vigenere,
+  railFence,
 }
 
 /// Operation modes supported by the workspace.
@@ -30,7 +31,9 @@ class CipherWorkspaceState extends Equatable {
   final CipherType cipherType;
   final String inputText;
   final int key;
+  final int railFenceKey;
   final String vigenereKey;
+  final int transposableLength;
   final CipherOperationMode operationMode;
   final bool preserveSpaces;
   final CipherEngine activeEngine;
@@ -45,7 +48,9 @@ class CipherWorkspaceState extends Equatable {
     this.cipherType = CipherType.caesar,
     required this.inputText,
     required this.key,
+    this.railFenceKey = 3,
     this.vigenereKey = 'KEY',
+    this.transposableLength = 0,
     required this.operationMode,
     required this.preserveSpaces,
     required this.activeEngine,
@@ -58,14 +63,16 @@ class CipherWorkspaceState extends Equatable {
   });
 
   /// Returns the trace steps currently active for the Paper-Trace table.
-  /// In Crack mode, returns the trace steps for [inspectedCrackKey] (or K=1 by default).
+  /// In Crack mode, returns the trace steps for [inspectedCrackKey] (or the first candidate).
   List<CharTraceStep> get activeTraceSteps {
     if (operationMode == CipherOperationMode.crack) {
       if (bruteForceCandidates.isEmpty) return const [];
-      final int targetKey = inspectedCrackKey ?? 1;
-      for (final candidate in bruteForceCandidates) {
-        if (candidate.key == targetKey) {
-          return candidate.traceSteps;
+      final int? targetKey = inspectedCrackKey;
+      if (targetKey != null) {
+        for (final candidate in bruteForceCandidates) {
+          if (candidate.key == targetKey) {
+            return candidate.traceSteps;
+          }
         }
       }
       return bruteForceCandidates.first.traceSteps;
@@ -76,9 +83,15 @@ class CipherWorkspaceState extends Equatable {
   /// Returns the effective key currently being traced in the Paper-Trace table.
   int get effectiveTraceKey {
     if (operationMode == CipherOperationMode.crack) {
-      return inspectedCrackKey ?? 1;
+      if (inspectedCrackKey != null) {
+        return inspectedCrackKey!;
+      }
+      if (bruteForceCandidates.isNotEmpty) {
+        return bruteForceCandidates.first.key;
+      }
+      return cipherType == CipherType.railFence ? 2 : 1;
     }
-    return key;
+    return cipherType == CipherType.railFence ? railFenceKey : key;
   }
 
   @override
@@ -86,7 +99,9 @@ class CipherWorkspaceState extends Equatable {
         cipherType,
         inputText,
         key,
+        railFenceKey,
         vigenereKey,
+        transposableLength,
         operationMode,
         preserveSpaces,
         activeEngine,

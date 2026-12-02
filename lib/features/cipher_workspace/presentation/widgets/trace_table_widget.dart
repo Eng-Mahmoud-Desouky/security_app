@@ -8,18 +8,20 @@ class TraceTableWidget extends StatelessWidget {
   final List<CharTraceStep> traceSteps;
   final CipherOperationMode operationMode;
   final int effectiveKey;
+  final CipherType cipherType;
 
   const TraceTableWidget({
     super.key,
     required this.traceSteps,
     required this.operationMode,
     required this.effectiveKey,
+    this.cipherType = CipherType.caesar,
   });
 
   String _formatVisibleChar(String char) {
-    if (char == ' ') return "' '";
-    if (char == '\n') return r'\n';
-    if (char == '\t') return r'\t';
+    if (char == ' ') return '␣';
+    if (char == '\n' || char == '\r' || char == '\r\n') return '↵';
+    if (char == '\t') return '⇥';
     return char;
   }
 
@@ -76,7 +78,9 @@ class TraceTableWidget extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Tracing Candidate Key K = $effectiveKey (Decryption Formula)',
+                    cipherType == CipherType.railFence
+                        ? 'Tracing Candidate Rails K = $effectiveKey (Zig-Zag Reconstruction)'
+                        : 'Tracing Candidate Key K = $effectiveKey (Decryption Formula)',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: theme.colorScheme.onTertiaryContainer,
                       fontWeight: FontWeight.bold,
@@ -106,15 +110,25 @@ class TraceTableWidget extends StatelessWidget {
               headingTextStyle: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-              columns: const <DataColumn>[
-                DataColumn(label: Text('#')),
-                DataColumn(label: Text('Char')),
-                DataColumn(label: Text('Domain (N)')),
-                DataColumn(label: Text('Index P')),
-                DataColumn(label: Text('Formula')),
-                DataColumn(label: Text('New Index C')),
-                DataColumn(label: Text('Result')),
-              ],
+              columns: cipherType == CipherType.railFence
+                  ? const <DataColumn>[
+                      DataColumn(label: Text('#')),
+                      DataColumn(label: Text('Char')),
+                      DataColumn(label: Text('Rail (K)')),
+                      DataColumn(label: Text('In Pos')),
+                      DataColumn(label: Text('Mapping Formula')),
+                      DataColumn(label: Text('Out Pos')),
+                      DataColumn(label: Text('Result')),
+                    ]
+                  : const <DataColumn>[
+                      DataColumn(label: Text('#')),
+                      DataColumn(label: Text('Char')),
+                      DataColumn(label: Text('Domain (N)')),
+                      DataColumn(label: Text('Index P')),
+                      DataColumn(label: Text('Formula')),
+                      DataColumn(label: Text('New Index C')),
+                      DataColumn(label: Text('Result')),
+                    ],
               rows: traceSteps.map((step) {
                 final TextStyle monoStyle =
                     (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(

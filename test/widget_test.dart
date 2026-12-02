@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:security_app/core/alphabets/predefined_domains.dart';
 import 'package:security_app/domain/ciphers/caesar_cipher_engine.dart';
 import 'package:security_app/domain/ciphers/vigenere_cipher_engine.dart';
+import 'package:security_app/features/cipher_workspace/presentation/widgets/rail_fence_matrix_widget.dart';
 import 'package:security_app/main.dart';
 
 void main() {
@@ -118,7 +119,7 @@ void main() {
     expect(find.textContaining('Smart Brute-Force Bound'), findsOneWidget);
 
     // Switch to Vigenere Cipher
-    await tester.tap(find.text('Vigenère Cipher'));
+    await tester.tap(find.text('Vigenère'));
     await tester.pumpAndSettle();
 
     expect(find.text('Multi-Domain Vigenère Cipher'), findsOneWidget);
@@ -144,5 +145,107 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Plaintext Input'), findsOneWidget);
     expect(find.textContaining('Smart Brute-Force Bound'), findsNothing);
+  });
+
+  testWidgets(
+      'Rail Fence supports independent key, Crack mode, and LTR Visual Matrix',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MultiDomainCipherApp());
+
+    // Change Caesar key to 5
+    await tester.tap(find.byTooltip('Increment Key (K + 1)'));
+    await tester.tap(find.byTooltip('Increment Key (K + 1)'));
+    await tester.pumpAndSettle();
+
+    // Switch to Rail Fence
+    await tester.tap(find.text('Rail Fence'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rail Fence Cipher'), findsOneWidget);
+    expect(find.text('Rails (K)'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+
+    // Increment Rail Fence key to 4, then switch back to Caesar and confirm key 5 persists
+    await tester.tap(find.byTooltip('Increment Rails (K + 1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('4'), findsOneWidget);
+
+    await tester.tap(find.text('Caesar'));
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+
+    // Return to Rail Fence, decrement back to 3, enter multiline text, and turn OFF Preserve Spaces
+    await tester.tap(find.text('Rail Fence'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Decrement Rails (K - 1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      'A B\nC\tD',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Preserve Spaces & Unknowns'));
+    await tester.tap(find.text('Preserve Spaces & Unknowns'));
+    await tester.pumpAndSettle();
+
+    // Switch to Trace & Matrix tab and verify RailFenceMatrixWidget + LTR + visible whitespace symbols
+    await tester.ensureVisible(find.textContaining('Trace & Matrix'));
+    await tester.tap(find.textContaining('Trace & Matrix'));
+    await tester.pumpAndSettle();
+
+    final matrixFinder = find.byType(RailFenceMatrixWidget);
+    expect(matrixFinder, findsOneWidget);
+    final Directionality matrixDirection = tester.widget<Directionality>(
+      find.descendant(
+        of: matrixFinder,
+        matching: find.byType(Directionality),
+      ).first,
+    );
+    expect(matrixDirection.textDirection, TextDirection.ltr);
+    expect(find.text('␣'), findsWidgets);
+    expect(find.text('↵'), findsWidgets);
+    expect(find.text('⇥'), findsWidgets);
+
+    // Test Crack mode in Rail Fence
+    await tester.ensureVisible(find.text('Crack (Brute-Force)'));
+    await tester.tap(find.text('Crack (Brute-Force)'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('Crack Candidates'));
+    await tester.tap(find.textContaining('Crack Candidates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rails K = 2'), findsOneWidget);
+
+    // Trace candidate K=2 opens Trace & Matrix with reconstructed matrix
+    await tester.ensureVisible(find.text('Trace K=2'));
+    await tester.tap(find.text('Trace K=2'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Tracing Candidate Rails K = 2 (Zig-Zag Reconstruction)'),
+      findsOneWidget,
+    );
+    expect(find.text('Visual Zig-Zag Matrix (Reconstructed)'), findsOneWidget);
+  });
+
+  testWidgets('Mobile 360x800 layout renders all 3 ciphers without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MultiDomainCipherApp());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Vigenère'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Rail Fence'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

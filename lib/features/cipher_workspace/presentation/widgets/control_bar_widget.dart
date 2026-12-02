@@ -1,13 +1,15 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../domain/ciphers/rail_fence_cipher_engine.dart';
 import '../../../../domain/ciphers/vigenere_cipher_engine.dart';
 import '../cubit/cipher_workspace_cubit.dart';
 import '../cubit/cipher_workspace_state.dart';
 import 'emoji_grid_sheet.dart';
 
 /// Control Bar providing the Segmented Operation Selector (`Encrypt | Decrypt | Crack`),
-/// Integer Key Input (Caesar) or Keyword Input with Emoji Picker (Vigenère),
+/// Integer Key Input (Caesar Shift / Rail Fence Rails) or Keyword Input (Vigenère),
 /// and `"Preserve Spaces & Unknowns"` toggle switch.
 class ControlBarWidget extends StatefulWidget {
   const ControlBarWidget({super.key});
@@ -27,7 +29,10 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
     super.initState();
     final CipherWorkspaceState initialState =
         context.read<CipherWorkspaceCubit>().state;
-    _keyController = TextEditingController(text: initialState.key.toString());
+    final int initialIntKey = initialState.cipherType == CipherType.railFence
+        ? initialState.railFenceKey
+        : initialState.key;
+    _keyController = TextEditingController(text: initialIntKey.toString());
     _vigenereKeyController = TextEditingController(
       text: initialState.vigenereKey,
     );
@@ -65,17 +70,53 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
     cubit.updateVigenereKey(newText);
   }
 
+  String _crackBannerText(CipherWorkspaceState state) {
+    if (state.cipherType == CipherType.railFence) {
+      if (state.transposableLength <= 2) {
+        return 'Rail Fence Brute-Force: Enter at least 3 transposable graphemes '
+            '(current L = ${state.transposableLength}) to test '
+            'K ∈ [2 .. min(L - 1, ${RailFenceCipherEngine.maxCrackRails})].';
+      }
+      final int maxRails = math.min(
+        state.transposableLength - 1,
+        RailFenceCipherEngine.maxCrackRails,
+      );
+      return 'Rail Fence Brute-Force Bound: L = ${state.transposableLength} '
+          '• Testing Rails K ∈ [2 .. $maxRails]';
+    }
+    return 'Smart Brute-Force Bound: M = max(N_detected) = ${state.maxDetectedModulus} '
+        '• Testing Keys K ∈ [1 .. ${state.maxDetectedModulus - 1}]';
+  }
+
+  String _preserveSpacesSubtitle(CipherWorkspaceState state) {
+    if (state.cipherType == CipherType.railFence) {
+      return state.preserveSpaces
+          ? 'ON: Spaces & whitespace (␣ ↵ ⇥) stay anchored at original indices; all other graphemes transpose'
+          : 'OFF: Spaces & whitespace (␣ ↵ ⇥) participate directly in the zig-zag rail matrix';
+    }
+    return state.preserveSpaces
+        ? "ON: Space (' ') & unknown chars bypass shifting unchanged"
+        : "OFF: Space (' ') routes to DOM_SYM (N=32) at Index 0";
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
 
     return BlocListener<CipherWorkspaceCubit, CipherWorkspaceState>(
       listenWhen: (previous, current) =>
+          previous.cipherType != current.cipherType ||
           previous.key != current.key ||
+          previous.railFenceKey != current.railFenceKey ||
           previous.vigenereKey != current.vigenereKey,
       listener: (context, state) {
-        final String keyStr = state.key.toString();
-        if (_keyController.text != keyStr && _keyController.text != '-') {
+        final int activeKey = state.cipherType == CipherType.railFence
+            ? state.railFenceKey
+            : state.key;
+        final String keyStr = activeKey.toString();
+        if (_keyController.text != keyStr &&
+            (_keyController.text != '-' ||
+                state.cipherType == CipherType.railFence)) {
           _keyController.value = TextEditingValue(
             text: keyStr,
             selection: TextSelection.collapsed(offset: keyStr.length),
@@ -96,6 +137,7 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
           final CipherWorkspaceCubit cubit =
               context.read<CipherWorkspaceCubit>();
           final bool isVigenere = state.cipherType == CipherType.vigenere;
+          final bool isRailFence = state.cipherType == CipherType.railFence;
           final bool isCrackMode =
               !isVigenere && state.operationMode == CipherOperationMode.crack;
 
@@ -111,6 +153,11 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SegmentedButton<CipherOperationMode>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
                     segments: <ButtonSegment<CipherOperationMode>>[
                       const ButtonSegment<CipherOperationMode>(
                         value: CipherOperationMode.encrypt,
@@ -144,9 +191,30 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
                       cubit: cubit,
                     ),
                   ] else if (!isCrackMode) ...[
-                    _buildCaesarKeyStepper(
+                    _buildIntegerKeyStepper(
                       theme: theme,
-                      cubit: cubit,
+                      title: isRailFence ? 'Rails (K)' : 'Shift Key (K)',
+                      subtitle: isRailFence
+                          ? 'Number of zig-zag rails (2 ≤ K < transposable length)'
+                          : 'Per-domain positive modulo shift',
+                      icon: isRailFence
+                          ? Icons.show_chart_rounded
+                          : Icons.vpn_key_outlined,
+                      decrementTooltip: isRailFence
+                          ? 'Decrement Rails (K - 1)'
+                          : 'Decrement Key (K - 1)',
+                      incrementTooltip: isRailFence
+                          ? 'Increment Rails (K + 1)'
+                          : 'Increment Key (K + 1)',
+                      onDecrement: isRailFence
+                          ? cubit.decrementRailFenceKey
+                          : cubit.decrementKey,
+                      onIncrement: isRailFence
+                          ? cubit.incrementRailFenceKey
+                          : cubit.incrementKey,
+                      onChangedValue: isRailFence
+                          ? cubit.updateRailFenceKey
+                          : cubit.updateKey,
                     ),
                   ] else ...[
                     Container(
@@ -170,8 +238,7 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Smart Brute-Force Bound: M = max(N_detected) = ${state.maxDetectedModulus} '
-                              '• Testing Keys K ∈ [1 .. ${state.maxDetectedModulus - 1}]',
+                              _crackBannerText(state),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onTertiaryContainer,
                                 fontWeight: FontWeight.w600,
@@ -193,9 +260,7 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
                       ),
                     ),
                     subtitle: Text(
-                      state.preserveSpaces
-                          ? "ON: Space (' ') & unknown chars bypass shifting unchanged"
-                          : "OFF: Space (' ') routes to DOM_SYM (N=32) at Index 0",
+                      _preserveSpacesSubtitle(state),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -212,14 +277,21 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
     );
   }
 
-  Widget _buildCaesarKeyStepper({
+  Widget _buildIntegerKeyStepper({
     required ThemeData theme,
-    required CipherWorkspaceCubit cubit,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required String decrementTooltip,
+    required String incrementTooltip,
+    required VoidCallback onDecrement,
+    required VoidCallback onIncrement,
+    required ValueChanged<int> onChangedValue,
   }) {
     return Row(
       children: [
         Icon(
-          Icons.vpn_key_outlined,
+          icon,
           size: 20,
           color: theme.colorScheme.primary,
         ),
@@ -229,13 +301,13 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Shift Key (K)',
+                title,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Text(
-                'Per-domain positive modulo shift',
+                subtitle,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -244,9 +316,9 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
           ),
         ),
         IconButton.filledTonal(
-          onPressed: cubit.decrementKey,
+          onPressed: onDecrement,
           icon: const Icon(Icons.remove_rounded),
-          tooltip: 'Decrement Key (K - 1)',
+          tooltip: decrementTooltip,
         ),
         const SizedBox(width: 8),
         SizedBox(
@@ -279,16 +351,16 @@ class _ControlBarWidgetState extends State<ControlBarWidget> {
             onChanged: (value) {
               final int? parsed = int.tryParse(value);
               if (parsed != null) {
-                cubit.updateKey(parsed);
+                onChangedValue(parsed);
               }
             },
           ),
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          onPressed: cubit.incrementKey,
+          onPressed: onIncrement,
           icon: const Icon(Icons.add_rounded),
-          tooltip: 'Increment Key (K + 1)',
+          tooltip: incrementTooltip,
         ),
       ],
     );
